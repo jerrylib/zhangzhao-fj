@@ -29,8 +29,6 @@ jobs:
           docker compose -f docker-compose.yml -f docker-compose.prod.yml build web api admin
       - name: Deliver and verify release
         env:
-          ACR_USERNAME: ${{ secrets.ACR_USERNAME }}
-          ACR_PASSWORD: ${{ secrets.ACR_PASSWORD }}
           ECS_HOST: ${{ secrets.ECS_HOST }}
           ECS_USER: ${{ secrets.ECS_USER }}
           ECS_SSH_KEY: ${{ secrets.ECS_SSH_KEY }}

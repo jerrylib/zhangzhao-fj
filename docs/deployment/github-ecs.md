@@ -2,17 +2,7 @@
 
 适用于仓库 [jerrylib/zhangzhao-fj](https://github.com/jerrylib/zhangzhao-fj) 的 `master` 分支。第一次在 Actions 中手动发布，验收后可打开自动部署。
 
-GitHub 托管的 Linux 运行器构建官网、API、管理后台镜像，推送到上海 ACR。ECS 拉取后恢复 Compose 使用的本地标签。SSH 负责执行命令、传输配置和初始化 SQL。ECS 缺少 `postgis/postgis:16-3.5` 时，运行器也通过 ACR 分发该镜像。
-
-## 发布前配置 ACR
-
-1. 在上海个人实例的 `ferris0917` 命名空间创建私有仓库 `zhangzhao-fj`。同一仓库使用 `web-`、`api-`、`admin-`、`postgis-` 前缀加版本号区分镜像。已有的 toastduck-api 仓库不参与发布。
-2. 在 GitHub Actions 的 Repository secrets 中另外添加 `ACR_USERNAME` 和 `ACR_PASSWORD`，填写 ACR 控制台提供的登录用户名和有推送权限的仓库访问密码。
-3. 在 ECS 上以 ECS_USER 对应账号执行下方命令，按提示输入仓库访问密码。优先使用仅有拉取权限的账号，妥善保护 Docker 凭据。两个环境均需要通过 HTTPS 访问该地址。
-
-```bash
-docker login --username '替换为ACR用户名' crpi-49ga0gey2m9bonto.cn-shanghai.personal.cr.aliyuncs.com
-```
+GitHub 托管的 Linux 运行器构建官网、API、管理后台三个镜像，通过 SSH 发送压缩后的镜像及运行所需的配置、初始化 SQL。服务器缺少 `postgis/postgis:16-3.5` 时一并传送。ECS 不需要 GitHub 仓库凭据、阿里云 AccessKey、Node.js 或 ACR。每次发布会重新传输应用镜像，带宽受限或发布频繁时可再接入阿里云 ACR。
 
 ## 1. 准备 ECS
 

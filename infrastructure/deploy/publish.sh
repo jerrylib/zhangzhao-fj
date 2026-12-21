@@ -20,29 +20,32 @@ remote() {
 
 target="zhangzhao-fj-deploy/releases/$RELEASE_TAG"
 remote "set -e; cd \"\$HOME\"; test \"\$(uname -m)\" = x86_64; docker info >/dev/null; docker compose version; command -v flock curl; umask 077; mkdir -p '$target'"
-registry=crpi-49ga0gey2m9bonto.cn-shanghai.personal.cr.aliyuncs.com
-repository="$registry/ferris0917/zhangzhao-fj"
-: "${ACR_USERNAME:?Missing ACR_USERNAME}" "${ACR_PASSWORD:?Missing ACR_PASSWORD}"
-printf '%s' "$ACR_PASSWORD" | docker login "$registry" --username "$ACR_USERNAME" --password-stdin
-unset ACR_PASSWORD ACR_USERNAME
-
-# ECS uses its own pull credentials. Keep local names for Compose and offline rollback.
-publish_image() {
-  local source=$1 ref="$repository:$2-$RELEASE_TAG"
-  echo "Pushing $ref"
-  docker tag "$source" "$ref"
-  docker push "$ref"
-  echo "Pulling $ref on ECS"
-  remote "docker pull '$ref' && docker tag '$ref' '$source'"
+images=("zhangzhao-fj-web:$RELEASE_TAG" "zhangzhao-fj-api:$RELEASE_TAG" "zhangzhao-fj-admin:$RELEASE_TAG")
+send_images() {
+  echo "Compressing and streaming $* to ECS for docker load"
+  docker image save "$@" | gzip -6 | python3 -c '
+import sys, time
+start = last = time.monotonic()
+total = 0
+while chunk := sys.stdin.buffer.read(262144):
+    sys.stdout.buffer.write(chunk)
+    total += len(chunk)
+    now = time.monotonic()
+    if now - last >= 30:
+        print(f"SSH stream: {total/1048576:.1f} MiB, average {total/1024/(now-start):.0f} KiB/s", file=sys.stderr, flush=True)
+        last = now
+print(f"Stream complete: {total/1048576:.1f} MiB. Waiting for docker load.", file=sys.stderr)
+' | remote 'docker image load'
+  echo "ECS loaded $*"
 }
 
-if ! remote 'docker image inspect postgis/postgis:16-3.5 >/dev/null 2>&1'; then
+echo "Checking PostGIS on ECS"
+if ! remote 'docker image inspect postgis/postgis:16-3.5 >/dev/null 2>&1 || timeout 180 docker pull postgis/postgis:16-3.5'; then
+  echo "ECS pull unavailable. Sending PostGIS separately from runner."
   docker pull postgis/postgis:16-3.5
-  publish_image postgis/postgis:16-3.5 postgis
+  send_images postgis/postgis:16-3.5
 fi
-for service in web api admin; do
-  publish_image "zhangzhao-fj-$service:$RELEASE_TAG" "$service"
-done
+send_images "${images[@]}"
 echo "Uploading release configuration"
 tar -czf - docker-compose.yml docker-compose.prod.yml infrastructure/deploy/activate.sh \
   infrastructure/docker/prepare.mjs infrastructure/docker/30-app-role.sql infrastructure/docker/31-discovery.sql \
