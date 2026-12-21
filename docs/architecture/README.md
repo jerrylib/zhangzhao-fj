@@ -9,6 +9,6 @@
 | apps/api | NestJS + TypeScript，按业务模块组织在 src/modules 下 |
 | apps/miniprogram | 预留微信小程序目录 |
 | packages | 预留跨端共享库 |
-| infrastructure | 预留部署配置 |
+| infrastructure | Docker 多阶段构建、初始化脚本和 Nginx 配置 |
 
-后续以模块化单体组织后端，计划使用 PostgreSQL、PostGIS、Prisma 和 Redis。当前应用无需外部数据服务。
+本地 Compose 将 web、admin、api 与 PostgreSQL/PostGIS 分开运行。API 通过 pg 驱动执行数据库就绪检查。Prisma 业务查询和 Redis 尚未接入。

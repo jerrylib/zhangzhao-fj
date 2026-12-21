@@ -1,0 +1,91 @@
+name: zhangzhao-fj
+
+x-build: &build
+  context: .
+  dockerfile: infrastructure/docker/Dockerfile
+
+x-health: &health
+  interval: 15s
+  timeout: 6s
+  retries: 6
+  start_period: 30s
+  start_interval: 3s
+
+services:
+  db:
+    image: postgis/postgis:16-3.5
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: zhangzhao
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password, app_db_password]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./apps/api/prisma/001_init.sql:/docker-entrypoint-initdb.d/20-schema.sql:ro
+      - ./apps/api/prisma/002_fuzhou.sql:/docker-entrypoint-initdb.d/21-fuzhou.sql:ro
+      - ./infrastructure/docker/30-app-role.sql:/docker-entrypoint-initdb.d/30-app-role.sql:ro
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d zhangzhao"]
+    stop_grace_period: 60s
+    networks: [data]
+
+  api:
+    build:
+      <<: *build
+      target: api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: zhangzhao
+      PGUSER: zz_api
+      PGPASSWORD_FILE: /run/secrets/app_db_password
+    secrets: [app_db_password]
+    ports:
+      - "127.0.0.1:${API_PORT:-3001}:3001"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/v1/health/db').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+    networks: [default, data]
+
+  web:
+    build:
+      <<: *build
+      target: web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+  admin:
+    build:
+      <<: *build
+      target: admin
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${ADMIN_PORT:-5173}:80"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+
+networks:
+  data:
+    internal: true
+
+volumes:
+  pgdata:
+    external: true
+    name: zhangzhao-fj-pg16-data
+
+secrets:
+  postgres_password:
+    file: ./.secrets/postgres_password
+  app_db_password:
+    file: ./.secrets/app_db_password

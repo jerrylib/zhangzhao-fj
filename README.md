@@ -29,4 +29,8 @@ Windows PowerShell 若限制脚本执行，可将 `pnpm` 写成 `pnpm.cmd`。无
 
 ## 预留目录
 
-[微信小程序](./apps/miniprogram/)、[共享包](./packages/)和[部署配置](./infrastructure/)尚未接入运行流程。请勿将真实密钥或用户资料写入仓库。
+[微信小程序](./apps/miniprogram/)和[共享包](./packages/)尚未接入运行流程。请勿将真实密钥或用户资料写入仓库。
+
+## Docker Compose
+
+在根目录运行 `node infrastructure/docker/prepare.mjs` 初始化外部数据卷和本地密码，随后运行 `docker compose up -d --build --wait`。访问端口与直接启动开发服务相同，二者择一。详见[部署与备份](./docs/deployment/README.md)。

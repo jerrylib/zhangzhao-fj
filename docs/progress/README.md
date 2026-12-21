@@ -9,8 +9,12 @@
 
 ## 数据库设计
 
-已完成 [37 张业务表](../database/README.md)、Prisma 模型和福州站初始化脚本。已在独立内存 PostgreSQL/PostGIS 中验证建表和业务约束，未连接实际业务数据库。
+已完成 [37 张业务表](../database/README.md)、Prisma 模型和福州站初始化脚本。已在独立内存 PostgreSQL/PostGIS 中验证建表和业务约束。
+
+## 本地部署
+
+[Docker Compose](../deployment/README.md) 已部署官网、后台、API 和 PostgreSQL 16 + PostGIS。数据库就绪检查、服务访问与重建容器后的数据持久化已验证。
 
 ## 尚未开发
 
-品牌界面、数据库接入、登录授权、招聘业务、会员支付、小程序与生产部署。
+品牌界面、业务数据读写、登录授权、招聘业务、会员支付、小程序与生产部署。
