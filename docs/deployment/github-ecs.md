@@ -2,30 +2,7 @@
 
 适用于仓库 [jerrylib/zhangzhao-fj](https://github.com/jerrylib/zhangzhao-fj) 的 `master` 分支。第一次在 Actions 中手动发布，验收后可打开自动部署。
 
-GitHub Actions 构建官网、API、后台镜像，默认推送到 [GitHub Container Registry](https://docs.github.com/packages/working-with-a-github-packages-registry/working-with-the-container-registry) 的 `ghcr.io/jerrylib/zhangzhao-fj`。同一仓库使用 web、api、admin 前缀和发布编号区分版本。ECS 按推送返回的摘要拉取，复用已有镜像层，恢复 Compose 的本地标签。SSH 传送配置、初始化 SQL 和部署命令。PostGIS 和 Nginx 优先复用 ECS 本机镜像，缺少时先尝试直接拉取，失败后通过同一仓库中转。
-
-## 首次使用镜像仓库
-
-以 ECS_USER 账号在 ECS 运行下面的检查。返回 200 或 401 说明仓库接口可达，实际下载速度需要在首次拉取时确认。若连接超时，可切换到下方的国内仓库。
-
-```bash
-curl -sS --max-time 15 -o /dev/null -w 'HTTP %{http_code}, %{time_total}s\n' https://ghcr.io/v2/
-docker login ghcr.io -u 你的GitHub用户名
-```
-
-私有镜像登录时在密码提示中输入具有 `read:packages` 权限的 [GitHub PAT (classic)](https://github.com/settings/tokens/new)，账号需具有包的读取权限。不要把令牌写进仓库或命令行。登录和部署必须使用同一个 Linux 账号。妥善保护 Docker 凭据。工作流推送使用自动签发的 GITHUB_TOKEN，要求 packages: write。若已有同名包，请在包的 Manage Actions access 中授权当前仓库写入，核对包的可见性后再推送。
-
-### 可选的国内仓库
-
-如果上海 ECS 访问 GHCR 慢，可使用腾讯云 TCR 等支持 Docker Registry V2 的服务。创建私有仓库，在 GitHub Actions 设置下列三项，再用部署账号在 ECS 执行 `docker login 仓库主机名`。建议给 ECS 使用独立只读凭据。使用 GHCR 默认方案时将下列三项留空。
-
-| 类型 | 名称 | 内容 |
-|---|---|---|
-| Variable | IMAGE_REPOSITORY | 控制台给出的完整仓库名，如 registry.example.com/team/zhangzhao-fj，不带协议和标签 |
-| Secret | REGISTRY_USERNAME | 有推送权限的用户名 |
-| Secret | REGISTRY_PASSWORD | 仓库访问密码或令牌 |
-
-日志按镜像显示 Push 和 ECS pull 耗时。首次发布需要传输完整的缺失层，后续更新仅传输变化的层。定期检查仓库存储和流量用量，按需清理过期版本。更换仓库后需重新触发工作流。
+GitHub 托管的 Linux 运行器构建官网、API、管理后台三个镜像，通过 SSH 发送压缩后的镜像及运行所需的配置、初始化 SQL。服务器缺少 `postgis/postgis:16-3.5` 时一并传送。ECS 不需要 GitHub 仓库凭据、阿里云 AccessKey、Node.js 或 ACR。每次发布会重新传输应用镜像，带宽受限或发布频繁时可再接入阿里云 ACR。
 
 ## 1. 准备 ECS
 

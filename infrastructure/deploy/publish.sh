@@ -8,7 +8,7 @@ set -euo pipefail
 
 umask 077
 keys=$(mktemp -d)
-trap 'rm -f "$keys/key" "$keys/hosts" "$keys/push.log"; rmdir "$keys"' EXIT
+trap 'rm -f "$keys/key" "$keys/hosts"; rmdir "$keys"' EXIT
 printf '%s\n' "$ECS_SSH_KEY" | tr -d '\r' > "$keys/key"
 printf '%s\n' "$ECS_KNOWN_HOSTS" | tr -d '\r' > "$keys/hosts"
 unset ECS_SSH_KEY ECS_KNOWN_HOSTS
@@ -18,64 +18,42 @@ remote() {
     -o ServerAliveInterval=30 "$ECS_USER@$ECS_HOST" "$@"
 }
 
-# Restrict interpolated remote arguments to Docker repository and release names.
-: "${IMAGE_REPOSITORY:?Missing IMAGE_REPOSITORY}"
-[[ $IMAGE_REPOSITORY =~ ^[a-z0-9][a-z0-9.-]+(:[0-9]+)?(/[a-z0-9][a-z0-9._-]*)+$ ]] ||
-  { echo "Expected registry/namespace/repository without a tag" >&2; exit 1; }
-registry=${IMAGE_REPOSITORY%%/*}
 target="zhangzhao-fj-deploy/releases/$RELEASE_TAG"
-
-stage() {
-  local title=$1 started=$SECONDS rc=0
-  shift
-  echo "::group::$title"
-  "$@" || rc=$?
-  echo "::endgroup::"
-  echo "$title: $((SECONDS - started))s (exit $rc)"
-  return "$rc"
+remote "set -e; cd \"\$HOME\"; test \"\$(uname -m)\" = x86_64; docker info >/dev/null; docker compose version; command -v flock curl; umask 077; mkdir -p '$target'"
+images=("zhangzhao-fj-web:$RELEASE_TAG" "zhangzhao-fj-api:$RELEASE_TAG" "zhangzhao-fj-admin:$RELEASE_TAG")
+send_images() {
+  echo "Compressing and streaming $* to ECS for docker load"
+  docker image save "$@" | gzip -6 | python3 -c '
+import sys, time
+start = last = time.monotonic()
+total = 0
+while chunk := sys.stdin.buffer.read(262144):
+    sys.stdout.buffer.write(chunk)
+    total += len(chunk)
+    now = time.monotonic()
+    if now - last >= 30:
+        print(f"SSH stream: {total/1048576:.1f} MiB, average {total/1024/(now-start):.0f} KiB/s", file=sys.stderr, flush=True)
+        last = now
+print(f"Stream complete: {total/1048576:.1f} MiB. Waiting for docker load.", file=sys.stderr)
+' | remote 'docker image load'
+  echo "ECS loaded $*"
 }
 
-stage "ECS and registry connectivity" remote "set -e; cd \"\$HOME\"; test \"\$(uname -m)\" = x86_64; docker info >/dev/null; docker compose version; command -v flock curl timeout; umask 077; mkdir -p '$target'
-status=\$(curl -sS --retry 2 --connect-timeout 8 --max-time 20 -o /dev/null -w '%{http_code}' 'https://$registry/v2/')
-case \$status in 200|401) ;; *) echo \"Unexpected registry HTTP status: \$status\" >&2; exit 1;; esac"
-
-# Use the digest returned by this push. Local tags keep Compose and rollback offline.
-deliver_image() {
-  local service=$1 image=$2 ref="$IMAGE_REPOSITORY:$1-$RELEASE_TAG" digest
-  docker tag "$image" "$ref"
-  stage "Push $service to $registry" docker push "$ref" | tee "$keys/push.log"
-  digest=$(sed -nE 's/.*digest: (sha256:[a-f0-9]{64}).*/\1/p' "$keys/push.log" | tail -1)
-  [[ $digest =~ ^sha256:[a-f0-9]{64}$ ]] || { echo "No digest from push of $ref" >&2; exit 1; }
-  stage "ECS pull $service" remote "set -e
-    timeout 900 docker pull '$IMAGE_REPOSITORY@$digest' || {
-      echo 'Check registry connectivity and docker login for the ECS deployment user.' >&2
-      exit 1
-    }
-    docker tag '$IMAGE_REPOSITORY@$digest' '$image'"
-}
-
-ensure_base() {
-  local name=$1 image=$2 rc
-  if stage "ECS check $name" remote "docker image inspect '$image' >/dev/null 2>&1 || timeout 60 docker pull '$image' || exit 42"; then
-    return 0
-  else
-    rc=$?
-    [[ $rc == 42 ]] || return "$rc"
-  fi
-  echo "Direct pull unavailable. Mirroring $image via $registry"
-  docker pull "$image"
-  deliver_image "$name" "$image"
-}
-
-ensure_base nginx nginx:stable-alpine
-ensure_base postgis postgis/postgis:16-3.5
-for service in web api admin; do
-  deliver_image "$service" "zhangzhao-fj-$service:$RELEASE_TAG"
-done
+if ! remote 'docker image inspect nginx:stable-alpine >/dev/null 2>&1 || timeout 180 docker pull nginx:stable-alpine'; then
+  docker pull nginx:stable-alpine
+  send_images nginx:stable-alpine
+fi
+echo "Checking PostGIS on ECS"
+if ! remote 'docker image inspect postgis/postgis:16-3.5 >/dev/null 2>&1 || timeout 180 docker pull postgis/postgis:16-3.5'; then
+  echo "ECS pull unavailable. Sending PostGIS separately from runner."
+  docker pull postgis/postgis:16-3.5
+  send_images postgis/postgis:16-3.5
+fi
+send_images "${images[@]}"
 echo "Uploading release configuration"
 tar -czf - --transform='s,^config/,defaults/,' config/api.env config/db.env config/admin/default.conf config/nginx/default.conf docker-compose.yml docker-compose.prod.yml infrastructure/deploy/activate.sh \
   infrastructure/docker/prepare.mjs infrastructure/docker/30-app-role.sql infrastructure/docker/31-discovery.sql \
   apps/api/prisma/001_init.sql apps/api/prisma/002_fuzhou.sql apps/api/prisma/003_admin.sql \
-  | stage "Upload configuration" remote "cd \"\$HOME/$target\" && tar -xzf -"
+  | remote "cd \"\$HOME/$target\" && tar -xzf -"
 echo "Activating release and checking service health"
-stage "Activate and check health" remote "cd \"\$HOME/$target\" && bash infrastructure/deploy/activate.sh"
+remote "cd \"\$HOME/$target\" && bash infrastructure/deploy/activate.sh"
