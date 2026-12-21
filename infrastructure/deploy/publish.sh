@@ -20,14 +20,33 @@ remote() {
 
 target="zhangzhao-fj-deploy/releases/$RELEASE_TAG"
 remote "set -e; cd \"\$HOME\"; test \"\$(uname -m)\" = x86_64; docker info >/dev/null; docker compose version; command -v flock curl; umask 077; mkdir -p '$target'"
-images=("zhangzhao-fj-web:$RELEASE_TAG" "zhangzhao-fj-api:$RELEASE_TAG" "zhangzhao-fj-admin:$RELEASE_TAG")
+registry=crpi-49ga0gey2m9bonto.cn-shanghai.personal.cr.aliyuncs.com
+repository="$registry/ferris0917/zhangzhao-fj"
+: "${ACR_USERNAME:?Missing ACR_USERNAME}" "${ACR_PASSWORD:?Missing ACR_PASSWORD}"
+printf '%s' "$ACR_PASSWORD" | docker login "$registry" --username "$ACR_USERNAME" --password-stdin
+unset ACR_PASSWORD ACR_USERNAME
+
+# ECS uses its own pull credentials. Keep local names for Compose and offline rollback.
+publish_image() {
+  local source=$1 ref="$repository:$2-$RELEASE_TAG"
+  echo "Pushing $ref"
+  docker tag "$source" "$ref"
+  docker push "$ref"
+  echo "Pulling $ref on ECS"
+  remote "docker pull '$ref' && docker tag '$ref' '$source'"
+}
+
 if ! remote 'docker image inspect postgis/postgis:16-3.5 >/dev/null 2>&1'; then
   docker pull postgis/postgis:16-3.5
-  images+=(postgis/postgis:16-3.5)
+  publish_image postgis/postgis:16-3.5 postgis
 fi
-docker image save "${images[@]}" | gzip -1 | remote 'docker image load'
+for service in web api admin; do
+  publish_image "zhangzhao-fj-$service:$RELEASE_TAG" "$service"
+done
+echo "Uploading release configuration"
 tar -czf - docker-compose.yml docker-compose.prod.yml infrastructure/deploy/activate.sh \
   infrastructure/docker/prepare.mjs infrastructure/docker/30-app-role.sql infrastructure/docker/31-discovery.sql \
   apps/api/prisma/001_init.sql apps/api/prisma/002_fuzhou.sql apps/api/prisma/003_admin.sql \
   | remote "cd \"\$HOME/$target\" && tar -xzf -"
+echo "Activating release and checking service health"
 remote "cd \"\$HOME/$target\" && bash infrastructure/deploy/activate.sh"

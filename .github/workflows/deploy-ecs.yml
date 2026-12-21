@@ -16,7 +16,7 @@ jobs:
   deploy:
     if: github.ref == 'refs/heads/master' && (github.event_name == 'workflow_dispatch' || vars.ECS_AUTO_DEPLOY == 'true')
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 120
     env:
       RELEASE_TAG: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
@@ -29,6 +29,8 @@ jobs:
           docker compose -f docker-compose.yml -f docker-compose.prod.yml build web api admin
       - name: Deliver and verify release
         env:
+          ACR_USERNAME: ${{ secrets.ACR_USERNAME }}
+          ACR_PASSWORD: ${{ secrets.ACR_PASSWORD }}
           ECS_HOST: ${{ secrets.ECS_HOST }}
           ECS_USER: ${{ secrets.ECS_USER }}
           ECS_SSH_KEY: ${{ secrets.ECS_SSH_KEY }}
