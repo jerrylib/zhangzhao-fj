@@ -25,6 +25,8 @@ pnpm dev
 
 ## 检查与构建
 
+[运营后台使用说明](./docs/admin/README.md)包含管理员登录、多角色配置、岗位发布、公司维护及旧数据库增量升级方式。
+
 - `pnpm typecheck` 检查三个应用的 TypeScript 类型。
 - `pnpm build` 生成官网的 `apps/web/.output`、后台的 `apps/admin/dist` 和后端的 `apps/api/dist`。
 - `pnpm check` 顺序执行类型检查和生产构建。

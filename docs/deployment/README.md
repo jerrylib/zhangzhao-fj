@@ -29,8 +29,8 @@ docker compose ps
 ## 数据与密码
 
 - 外部命名卷 `zhangzhao-fj-pg16-data` 挂载到 `/var/lib/postgresql/data`。Compose 更新或删除项目容器时不会删除这个外部卷。手动删除卷、清理未使用卷、重置 Docker Desktop 或磁盘损坏仍可能导致数据丢失。
-- 仅首次使用空卷时按顺序执行 PostGIS 初始化、[业务建表](../../apps/api/prisma/001_init.sql)、[福州站配置](../../apps/api/prisma/002_fuzhou.sql)和[API 角色授权](../../infrastructure/docker/30-app-role.sql)。非空卷需另行执行增量迁移，不要为重跑脚本清空数据。
-- 数据库名为 `zhangzhao`。管理员密码与 API 密码位于本机 `.secrets/`，已从 Git 和构建上下文排除。请另行安全保存。API 使用 `zz_api`，目前只授予业务表 `"zz-city"` 的查询权限。变更密码需同时更新数据库角色和对应文件。
+- 仅首次使用空卷时执行 PostGIS、业务建表、福州站、公开查询授权和运营后台初始化。已有数据库按[后台升级说明](../admin/README.md)增量迁移，不要清空数据。
+- 数据库名为 `zhangzhao`。公开招聘 API 使用只读账号 `zz_api`，后台接口使用单独账号 `zz_admin_api`。本机 `.secrets/` 已排除在 Git 和构建上下文外。数据库角色凭据与应用登录密码分别保管，变更数据库密码需同时更新角色及对应文件。
 - 通过 `docker compose exec db psql -U postgres -d zhangzhao` 进入本地数据库控制台。生产环境另行设计访问和备份策略。
 
 ## 备份

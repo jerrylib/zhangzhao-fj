@@ -19,13 +19,14 @@ services:
       POSTGRES_DB: zhangzhao
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
-    secrets: [postgres_password, app_db_password]
+    secrets: [postgres_password, app_db_password, admin_db_password, admin_initial_hash]
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./apps/api/prisma/001_init.sql:/docker-entrypoint-initdb.d/20-schema.sql:ro
       - ./apps/api/prisma/002_fuzhou.sql:/docker-entrypoint-initdb.d/21-fuzhou.sql:ro
       - ./infrastructure/docker/30-app-role.sql:/docker-entrypoint-initdb.d/30-app-role.sql:ro
       - ./infrastructure/docker/31-discovery.sql:/docker-entrypoint-initdb.d/31-discovery.sql:ro
+      - ./apps/api/prisma/003_admin.sql:/docker-entrypoint-initdb.d/32-admin.sql:ro
     healthcheck:
       <<: *health
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d zhangzhao"]
@@ -45,8 +46,9 @@ services:
       PGPORT: "5432"
       PGDATABASE: zhangzhao
       PGUSER: zz_api
+      ADMIN_SECURE_COOKIE: "${ADMIN_SECURE_COOKIE:-false}"
       PGPASSWORD_FILE: /run/secrets/app_db_password
-    secrets: [app_db_password]
+    secrets: [app_db_password, admin_db_password]
     ports:
       - "127.0.0.1:${API_PORT:-3001}:3001"
     healthcheck:
@@ -90,3 +92,7 @@ secrets:
     file: ./.secrets/postgres_password
   app_db_password:
     file: ./.secrets/app_db_password
+  admin_db_password:
+    file: ./.secrets/admin_db_password
+  admin_initial_hash:
+    file: ./.secrets/admin_initial_hash

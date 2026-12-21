@@ -68,6 +68,14 @@
 
 ### zz-staff · 后台人员
 
+后台迁移增加可空的唯一登录名 `login` 和独立的 `password_hash`，两者同时存在或同时为空。保留原 role 标识受保护的超级管理员，普通账号的权限以角色关联和页面配置为准。
+
+管理后台另有三张表，后两张不使用公共 UUID 主键及时间列。
+
+- `zz-role` 使用唯一名称 name、JSONB 页面权限 pages 和启用标志 enabled。页面可取 read 或 manage，缺少该项时无权访问。
+- `zz-staff-role` 以 staff_id、role_id 联合主键关联管理员和角色。
+- `zz-admin-session` 以 digest 为主键，只保存随机会话令牌的摘要、staff_id 和 expires_at。
+
 可更新，Prisma 模型为 `Staff`。
 
 | 字段 | 类型 | 默认值 | 说明 |
@@ -190,7 +198,8 @@
 | 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `company_id` | uuid | — | 招聘企业 |
-| `publisher_id` | uuid | — | 发布人账号 |
+| `publisher_id?` | uuid | — | 企业成员发布人账号 |
+| `staff_publisher_id?` | uuid | — | 后台代发人员，两个发布人字段必须且只能填一个 |
 | `city_id` | uuid | — | 工作城市 |
 | `area_id?` | uuid | — | 工作区县或街道 |
 | `category_id` | uuid | — | 职位类别 |

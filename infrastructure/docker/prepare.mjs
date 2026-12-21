@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, scryptSync } from 'node:crypto'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
@@ -12,10 +12,21 @@ if (exists && files.some(file => !existsSync(file))) {
   throw new Error('Existing database volume found. Restore the original .secrets files before starting.')
 }
 mkdirSync('.secrets', { recursive: true, mode: 0o700 })
-for (const file of files) {
+if (exists && existsSync('.secrets/admin_initial_hash') && !existsSync('.secrets/admin_db_password')) {
+  throw new Error('Restore the original admin_db_password before starting this database.')
+}
+for (const file of [...files, '.secrets/admin_db_password']) {
   if (!existsSync(file)) {
     writeFileSync(file, randomBytes(32).toString('hex'), { flag: 'wx', mode: 0o600 })
   }
+}
+if (!existsSync('.secrets/admin_initial_hash')) {
+  const pass = randomBytes(18).toString('base64url')
+  const salt = randomBytes(16).toString('hex')
+  const key = scryptSync(pass, salt, 64, { N: 32768, maxmem: 67108864 })
+  const options = { flag: 'wx', mode: 0o600 }
+  writeFileSync('.secrets/admin-initial.txt', pass, options)
+  writeFileSync('.secrets/admin_initial_hash', salt + ':' + key.toString('hex'), options)
 }
 if (!exists) docker('volume', 'create', volume)
 console.log('Database volume and local secrets ready.')

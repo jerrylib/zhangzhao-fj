@@ -91,6 +91,11 @@ model Identity {
 
 /// 后台人员
 model Staff {
+  login             String?         @unique @db.VarChar(48)
+  passwordHash      String?         @map("password_hash")
+  assignments       StaffRole[]
+  sessions          AdminSession[]
+  postedJobs        Job[]
   id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId            String          @map("user_id") @db.Uuid
   role              String          @db.VarChar(32)
@@ -141,6 +146,7 @@ model AuditLog {
 
 /// 企业主体
 model Company {
+  postedJobs         Job[]
   id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name              String          @db.VarChar(160)
   creditCode        String?         @map("credit_code") @db.VarChar(18)
@@ -231,7 +237,10 @@ model JobCategory {
 model Job {
   id               String                                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   companyId        String                                @map("company_id") @db.Uuid
-  publisherId      String                                @map("publisher_id") @db.Uuid
+  publisherId      String?                               @map("publisher_id") @db.Uuid
+  staffPublisherId String?                               @map("staff_publisher_id") @db.Uuid
+  staffPublisher   Staff?                                @relation(fields: [staffPublisherId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  company          Company                               @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   cityId           String                                @map("city_id") @db.Uuid
   areaId           String?                               @map("area_id") @db.Uuid
   categoryId       String                                @map("category_id") @db.Uuid
@@ -251,7 +260,7 @@ model Job {
   expiresAt        DateTime?                             @map("expires_at") @db.Timestamptz(3)
   createdAt        DateTime                              @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime                              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
-  companyMember    CompanyMember                         @relation("JobToCompanyMember", fields: [companyId, publisherId], references: [companyId, userId], onDelete: Restrict, onUpdate: Cascade)
+  companyMember    CompanyMember?                        @relation("JobToCompanyMember", fields: [companyId, publisherId], references: [companyId, userId], onDelete: Restrict, onUpdate: Cascade)
   city             City                                  @relation("JobToCity", fields: [cityId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   area             Area?                                 @relation("JobToArea", fields: [cityId, areaId], references: [cityId, id], onDelete: Restrict, onUpdate: Cascade)
   jobCategory      JobCategory                           @relation("JobToJobCategory", fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Cascade)
@@ -747,4 +756,38 @@ model AdDaily {
 
   @@unique([campaignId, statDate])
   @@map("zz-ad-daily")
+}
+
+model AdminRole {
+  id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String      @unique @db.VarChar(60)
+  pages       Json        @db.JsonB
+  enabled     Boolean     @default(true)
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  assignments StaffRole[]
+
+  @@map("zz-role")
+}
+
+model StaffRole {
+  staffId String @map("staff_id") @db.Uuid
+  roleId  String @map("role_id") @db.Uuid
+  staff   Staff @relation(fields:[staffId], references:[id], onDelete:Cascade, onUpdate:NoAction)
+  role    AdminRole @relation(fields:[roleId], references:[id], onDelete:Restrict, onUpdate:NoAction)
+
+  @@id([staffId, roleId])
+  @@index([roleId])
+  @@map("zz-staff-role")
+}
+
+model AdminSession {
+  digest    String   @id @db.Char(64)
+  staffId   String   @map("staff_id") @db.Uuid
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  staff     Staff    @relation(fields:[staffId],references:[id],onDelete:Cascade,onUpdate:NoAction)
+
+  @@index([staffId])
+  @@index([expiresAt])
+  @@map("zz-admin-session")
 }
