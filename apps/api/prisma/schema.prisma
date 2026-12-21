@@ -1,0 +1,750 @@
+// 业务模型使用 PascalCase，实际表名由 @@map 指定。CHECK、部分索引和触发器见 001_init.sql。
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// 城市站点
+model City {
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code          String      @db.VarChar(6)
+  slug          String      @db.VarChar(40)
+  name          String      @db.VarChar(60)
+  province      String      @db.VarChar(60)
+  enabled       Boolean     @default(false)
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  areaList      Area[]      @relation("AreaToCity")
+  staffCityList StaffCity[] @relation("StaffCityToCity")
+  auditLogList  AuditLog[]  @relation("AuditLogToCity")
+  companyList   Company[]   @relation("CompanyToCity")
+  jobList       Job[]       @relation("JobToCity")
+  resumeList    Resume[]    @relation("ResumeToCity")
+  productList   Product[]   @relation("ProductToCity")
+  adSlotList    AdSlot[]    @relation("AdSlotToCity")
+
+  @@unique([code])
+  @@unique([slug])
+  @@map("zz-city")
+}
+
+/// 区县与街道
+model Area {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  cityId      String    @map("city_id") @db.Uuid
+  parentId    String?   @map("parent_id") @db.Uuid
+  code        String    @db.VarChar(12)
+  name        String    @db.VarChar(80)
+  level       String    @db.VarChar(32)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  city        City      @relation("AreaToCity", fields: [cityId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  parent      Area?     @relation("AreaToArea", fields: [cityId, parentId], references: [cityId, id], onDelete: Restrict, onUpdate: Cascade)
+  children    Area[]    @relation("AreaToArea")
+  companyList Company[] @relation("CompanyToArea")
+  jobList     Job[]     @relation("JobToArea")
+
+  @@unique([cityId, id])
+  @@unique([cityId, code])
+  @@index([cityId, parentId])
+  @@map("zz-area")
+}
+
+/// 统一用户账号
+model User {
+  id                   String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nickname             String             @db.VarChar(80)
+  avatarKey            String?            @map("avatar_key") @db.VarChar(400)
+  passwordHash         String?            @map("password_hash")
+  state                String             @default("active") @db.VarChar(32)
+  lastLoginAt          DateTime?          @map("last_login_at") @db.Timestamptz(3)
+  createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  identityList         Identity[]         @relation("IdentityToUser")
+  staffRecord          Staff?             @relation("StaffToUser")
+  companyMemberList    CompanyMember[]    @relation("CompanyMemberToUser")
+  favoriteList         Favorite[]         @relation("FavoriteToUser")
+  resumeList           Resume[]           @relation("ResumeToUser")
+  applicationEventList ApplicationEvent[] @relation("ApplicationEventToUser")
+  conversationList     Conversation[]     @relation("ConversationToUser")
+
+  @@map("zz-user")
+}
+
+/// 手机及微信登录标识
+model Identity {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String   @map("user_id") @db.Uuid
+  provider          String   @db.VarChar(32)
+  scope             String   @db.VarChar(100)
+  subjectDigest     String   @map("subject_digest") @db.VarChar(128)
+  subjectCiphertext String   @map("subject_ciphertext")
+  verifiedAt        DateTime @map("verified_at") @db.Timestamptz(3)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  user              User     @relation("IdentityToUser", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([provider, scope, subjectDigest])
+  @@unique([userId, provider, scope])
+  @@map("zz-identity")
+}
+
+/// 后台人员
+model Staff {
+  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String          @map("user_id") @db.Uuid
+  role              String          @db.VarChar(32)
+  enabled           Boolean         @default(true)
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  user              User            @relation("StaffToUser", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  staffCityList     StaffCity[]     @relation("StaffCityToStaff")
+  auditLogList      AuditLog[]      @relation("AuditLogToStaff")
+  companyReviewList CompanyReview[] @relation("CompanyReviewToStaff")
+  jobReviewList     JobReview[]     @relation("JobReviewToStaff")
+
+  @@unique([userId])
+  @@map("zz-staff")
+}
+
+/// 后台可管理城市
+model StaffCity {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  staffId   String   @map("staff_id") @db.Uuid
+  cityId    String   @map("city_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  staff     Staff    @relation("StaffCityToStaff", fields: [staffId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  city      City     @relation("StaffCityToCity", fields: [cityId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([staffId, cityId])
+  @@map("zz-staff-city")
+}
+
+/// 管理操作审计
+model AuditLog {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  staffId    String   @map("staff_id") @db.Uuid
+  cityId     String?  @map("city_id") @db.Uuid
+  action     String   @db.VarChar(80)
+  targetType String   @map("target_type") @db.VarChar(60)
+  targetId   String   @map("target_id") @db.Uuid
+  details    Json?    @db.JsonB
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  staff      Staff    @relation("AuditLogToStaff", fields: [staffId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  city       City?    @relation("AuditLogToCity", fields: [cityId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([targetType, targetId, createdAt])
+  @@index([staffId, createdAt])
+  @@map("zz-audit-log")
+}
+
+/// 企业主体
+model Company {
+  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name              String          @db.VarChar(160)
+  creditCode        String?         @map("credit_code") @db.VarChar(18)
+  cityId            String          @map("city_id") @db.Uuid
+  areaId            String?         @map("area_id") @db.Uuid
+  address           String?         @db.VarChar(300)
+  industry          String?         @db.VarChar(80)
+  sizeBand          String?         @map("size_band") @db.VarChar(40)
+  logoKey           String?         @map("logo_key") @db.VarChar(400)
+  intro             String?
+  state             String          @default("pending") @db.VarChar(32)
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  city              City            @relation("CompanyToCity", fields: [cityId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  area              Area?           @relation("CompanyToArea", fields: [cityId, areaId], references: [cityId, id], onDelete: Restrict, onUpdate: Cascade)
+  companyMemberList CompanyMember[] @relation("CompanyMemberToCompany")
+  resumeConsentList ResumeConsent[] @relation("ResumeConsentToCompany")
+
+  @@unique([creditCode])
+  @@index([cityId, state])
+  @@map("zz-company")
+}
+
+/// 企业招聘成员
+model CompanyMember {
+  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  companyId         String          @map("company_id") @db.Uuid
+  userId            String          @map("user_id") @db.Uuid
+  role              String          @db.VarChar(32)
+  enabled           Boolean         @default(true)
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  company           Company         @relation("CompanyMemberToCompany", fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  user              User            @relation("CompanyMemberToUser", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  companyReviewList CompanyReview[] @relation("CompanyReviewToCompanyMember")
+  jobList           Job[]           @relation("JobToCompanyMember")
+  interviewList     Interview[]     @relation("InterviewToCompanyMember")
+  conversationList  Conversation[]  @relation("ConversationToCompanyMember")
+  orderList         Order[]         @relation("OrderToCompanyMember")
+  benefitEntryList  BenefitEntry[]  @relation("BenefitEntryToCompanyMember")
+
+  @@unique([companyId, userId])
+  @@index([userId, enabled])
+  @@map("zz-company-member")
+}
+
+/// 企业认证记录
+model CompanyReview {
+  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  companyId     String        @map("company_id") @db.Uuid
+  submittedBy   String        @map("submitted_by") @db.Uuid
+  licenseKey    String        @map("license_key") @db.VarChar(400)
+  state         String        @default("pending") @db.VarChar(32)
+  staffId       String?       @map("staff_id") @db.Uuid
+  reason        String?       @db.VarChar(500)
+  reviewedAt    DateTime?     @map("reviewed_at") @db.Timestamptz(3)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  companyMember CompanyMember @relation("CompanyReviewToCompanyMember", fields: [companyId, submittedBy], references: [companyId, userId], onDelete: Restrict, onUpdate: Cascade)
+  staff         Staff?        @relation("CompanyReviewToStaff", fields: [staffId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([companyId, createdAt])
+  @@index([state, createdAt])
+  @@map("zz-company-review")
+}
+
+/// 多级职位分类
+model JobCategory {
+  id         String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  parentId   String?       @map("parent_id") @db.Uuid
+  code       String        @db.VarChar(50)
+  name       String        @db.VarChar(80)
+  sortOrder  Int           @default(0) @map("sort_order")
+  enabled    Boolean       @default(true)
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  parent     JobCategory?  @relation("JobCategoryToJobCategory", fields: [parentId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  children   JobCategory[] @relation("JobCategoryToJobCategory")
+  jobList    Job[]         @relation("JobToJobCategory")
+  resumeList Resume[]      @relation("ResumeToJobCategory")
+
+  @@unique([code])
+  @@index([parentId, sortOrder])
+  @@map("zz-job-category")
+}
+
+/// 招聘职位
+model Job {
+  id               String                                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  companyId        String                                @map("company_id") @db.Uuid
+  publisherId      String                                @map("publisher_id") @db.Uuid
+  cityId           String                                @map("city_id") @db.Uuid
+  areaId           String?                               @map("area_id") @db.Uuid
+  categoryId       String                                @map("category_id") @db.Uuid
+  title            String                                @db.VarChar(120)
+  description      String
+  workType         String                                @default("full_time") @map("work_type") @db.VarChar(32)
+  education        String?                               @db.VarChar(40)
+  experienceMonths Int?                                  @map("experience_months")
+  salaryMin        Int?                                  @map("salary_min")
+  salaryMax        Int?                                  @map("salary_max")
+  salaryUnit       String                                @default("negotiable") @map("salary_unit") @db.VarChar(32)
+  address          String?                               @db.VarChar(300)
+  location         Unsupported("geography(Point,4326)")?
+  state            String                                @default("draft") @db.VarChar(32)
+  publishedAt      DateTime?                             @map("published_at") @db.Timestamptz(3)
+  refreshedAt      DateTime?                             @map("refreshed_at") @db.Timestamptz(3)
+  expiresAt        DateTime?                             @map("expires_at") @db.Timestamptz(3)
+  createdAt        DateTime                              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime                              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  companyMember    CompanyMember                         @relation("JobToCompanyMember", fields: [companyId, publisherId], references: [companyId, userId], onDelete: Restrict, onUpdate: Cascade)
+  city             City                                  @relation("JobToCity", fields: [cityId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  area             Area?                                 @relation("JobToArea", fields: [cityId, areaId], references: [cityId, id], onDelete: Restrict, onUpdate: Cascade)
+  jobCategory      JobCategory                           @relation("JobToJobCategory", fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  jobReviewList    JobReview[]                           @relation("JobReviewToJob")
+  jobBenefitList   JobBenefit[]                          @relation("JobBenefitToJob")
+  favoriteList     Favorite[]                            @relation("FavoriteToJob")
+  applicationList  Application[]                         @relation("ApplicationToJob")
+  conversationList Conversation[]                        @relation("ConversationToJob")
+  jobPinList       JobPin[]                              @relation("JobPinToJob")
+
+  @@unique([id, companyId, cityId])
+  @@index([companyId, state])
+  @@index([cityId, state, publishedAt])
+  @@index([cityId, categoryId, state, publishedAt])
+  @@index([cityId, areaId, state])
+  @@index([categoryId])
+  @@map("zz-job")
+}
+
+/// 职位审核记录
+model JobReview {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  jobId     String   @map("job_id") @db.Uuid
+  staffId   String   @map("staff_id") @db.Uuid
+  decision  String   @db.VarChar(32)
+  reason    String?  @db.VarChar(500)
+  snapshot  Json     @db.JsonB
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  job       Job      @relation("JobReviewToJob", fields: [jobId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  staff     Staff    @relation("JobReviewToStaff", fields: [staffId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([jobId, createdAt])
+  @@map("zz-job-review")
+}
+
+/// 福利标签
+model Benefit {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name           String       @db.VarChar(60)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  jobBenefitList JobBenefit[] @relation("JobBenefitToBenefit")
+
+  @@unique([name])
+  @@map("zz-benefit")
+}
+
+/// 职位福利关联
+model JobBenefit {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  jobId     String   @map("job_id") @db.Uuid
+  benefitId String   @map("benefit_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  job       Job      @relation("JobBenefitToJob", fields: [jobId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  benefit   Benefit  @relation("JobBenefitToBenefit", fields: [benefitId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([jobId, benefitId])
+  @@index([benefitId, jobId])
+  @@map("zz-job-benefit")
+}
+
+/// 收藏职位
+model Favorite {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  jobId     String   @map("job_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  user      User     @relation("FavoriteToUser", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  job       Job      @relation("FavoriteToJob", fields: [jobId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([userId, jobId])
+  @@index([userId, createdAt])
+  @@map("zz-favorite")
+}
+
+/// 求职简历
+model Resume {
+  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String          @map("user_id") @db.Uuid
+  title             String          @db.VarChar(100)
+  cityId            String          @map("city_id") @db.Uuid
+  categoryId        String?         @map("category_id") @db.Uuid
+  visibility        String          @default("private") @db.VarChar(32)
+  archivedAt        DateTime?       @map("archived_at") @db.Timestamptz(3)
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  user              User            @relation("ResumeToUser", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  city              City            @relation("ResumeToCity", fields: [cityId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  jobCategory       JobCategory?    @relation("ResumeToJobCategory", fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  resumeVersionList ResumeVersion[] @relation("ResumeVersionToResume")
+
+  @@unique([id, userId])
+  @@index([userId, updatedAt])
+  @@index([cityId, categoryId, visibility])
+  @@map("zz-resume")
+}
+
+/// 简历版本
+model ResumeVersion {
+  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  resumeId          String          @map("resume_id") @db.Uuid
+  userId            String          @map("user_id") @db.Uuid
+  version           Int
+  profile           Json            @db.JsonB
+  contactCiphertext String          @map("contact_ciphertext")
+  attachmentKey     String?         @map("attachment_key") @db.VarChar(400)
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  resume            Resume          @relation("ResumeVersionToResume", fields: [resumeId, userId], references: [id, userId], onDelete: Restrict, onUpdate: Cascade)
+  applicationList   Application[]   @relation("ApplicationToResumeVersion")
+  resumeConsentList ResumeConsent[] @relation("ResumeConsentToResumeVersion")
+
+  @@unique([resumeId, version])
+  @@unique([id, userId])
+  @@map("zz-resume-version")
+}
+
+/// 简历投递
+model Application {
+  id                   String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId               String             @map("user_id") @db.Uuid
+  jobId                String             @map("job_id") @db.Uuid
+  companyId            String             @map("company_id") @db.Uuid
+  cityId               String             @map("city_id") @db.Uuid
+  versionId            String             @map("version_id") @db.Uuid
+  state                String             @default("sent") @db.VarChar(32)
+  createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  job                  Job                @relation("ApplicationToJob", fields: [jobId, companyId, cityId], references: [id, companyId, cityId], onDelete: Restrict, onUpdate: Cascade)
+  resumeVersion        ResumeVersion      @relation("ApplicationToResumeVersion", fields: [versionId, userId], references: [id, userId], onDelete: Restrict, onUpdate: Cascade)
+  applicationEventList ApplicationEvent[] @relation("ApplicationEventToApplication")
+  interviewList        Interview[]        @relation("InterviewToApplication")
+
+  @@unique([jobId, userId])
+  @@unique([id, companyId])
+  @@index([companyId, state, createdAt])
+  @@index([userId, createdAt])
+  @@index([versionId, userId])
+  @@map("zz-application")
+}
+
+/// 投递状态历史
+model ApplicationEvent {
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  applicationId String      @map("application_id") @db.Uuid
+  actorId       String      @map("actor_id") @db.Uuid
+  toState       String      @map("to_state") @db.VarChar(32)
+  note          String?     @db.VarChar(500)
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  application   Application @relation("ApplicationEventToApplication", fields: [applicationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  user          User        @relation("ApplicationEventToUser", fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([applicationId, createdAt])
+  @@map("zz-application-event")
+}
+
+/// 面试邀请
+model Interview {
+  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  applicationId String        @map("application_id") @db.Uuid
+  companyId     String        @map("company_id") @db.Uuid
+  inviterId     String        @map("inviter_id") @db.Uuid
+  startsAt      DateTime      @map("starts_at") @db.Timestamptz(3)
+  venue         String        @db.VarChar(300)
+  state         String        @default("invited") @db.VarChar(32)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  application   Application   @relation("InterviewToApplication", fields: [applicationId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  companyMember CompanyMember @relation("InterviewToCompanyMember", fields: [companyId, inviterId], references: [companyId, userId], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([companyId, startsAt])
+  @@map("zz-interview")
+}
+
+/// 职位一对一会话
+model Conversation {
+  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  jobId         String        @map("job_id") @db.Uuid
+  companyId     String        @map("company_id") @db.Uuid
+  cityId        String        @map("city_id") @db.Uuid
+  candidateId   String        @map("candidate_id") @db.Uuid
+  recruiterId   String        @map("recruiter_id") @db.Uuid
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  job           Job           @relation("ConversationToJob", fields: [jobId, companyId, cityId], references: [id, companyId, cityId], onDelete: Restrict, onUpdate: Cascade)
+  user          User          @relation("ConversationToUser", fields: [candidateId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  companyMember CompanyMember @relation("ConversationToCompanyMember", fields: [companyId, recruiterId], references: [companyId, userId], onDelete: Restrict, onUpdate: Cascade)
+  messageList   Message[]     @relation("MessageToConversation")
+
+  @@unique([jobId, candidateId, recruiterId])
+  @@index([candidateId, updatedAt])
+  @@index([recruiterId, updatedAt])
+  @@map("zz-conversation")
+}
+
+/// 会话消息
+model Message {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversationId String       @map("conversation_id") @db.Uuid
+  senderRole     String       @map("sender_role") @db.VarChar(32)
+  clientRef      String       @map("client_ref") @db.VarChar(80)
+  body           String
+  readAt         DateTime?    @map("read_at") @db.Timestamptz(3)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  conversation   Conversation @relation("MessageToConversation", fields: [conversationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([conversationId, senderRole, clientRef])
+  @@index([conversationId, createdAt, id])
+  @@map("zz-message")
+}
+
+/// 企业下载授权
+model ResumeConsent {
+  id                 String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  versionId          String           @map("version_id") @db.Uuid
+  userId             String           @map("user_id") @db.Uuid
+  companyId          String           @map("company_id") @db.Uuid
+  policyVersion      String           @map("policy_version") @db.VarChar(40)
+  expiresAt          DateTime         @map("expires_at") @db.Timestamptz(3)
+  revokedAt          DateTime?        @map("revoked_at") @db.Timestamptz(3)
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  resumeVersion      ResumeVersion    @relation("ResumeConsentToResumeVersion", fields: [versionId, userId], references: [id, userId], onDelete: Restrict, onUpdate: Cascade)
+  company            Company          @relation("ResumeConsentToCompany", fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  resumeDownloadList ResumeDownload[] @relation("ResumeDownloadToResumeConsent")
+
+  @@unique([id, companyId])
+  @@index([companyId, versionId, expiresAt])
+  @@index([versionId, userId])
+  @@map("zz-resume-consent")
+}
+
+/// 城市商品与会员套餐
+model Product {
+  id                 String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  cityId             String           @map("city_id") @db.Uuid
+  sku                String           @db.VarChar(64)
+  name               String           @db.VarChar(100)
+  kind               String           @db.VarChar(32)
+  price              Int
+  durationDays       Int              @map("duration_days")
+  enabled            Boolean          @default(false)
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  city               City             @relation("ProductToCity", fields: [cityId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  productBenefitList ProductBenefit[] @relation("ProductBenefitToProduct")
+  orderList          Order[]          @relation("OrderToProduct")
+
+  @@unique([cityId, sku])
+  @@unique([id, cityId])
+  @@index([cityId, kind, enabled])
+  @@map("zz-product")
+}
+
+/// 商品权益明细
+model ProductBenefit {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  kind      String   @db.VarChar(32)
+  quantity  Int
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  product   Product  @relation("ProductBenefitToProduct", fields: [productId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([productId, kind])
+  @@map("zz-product-benefit")
+}
+
+/// 单商品订单
+model Order {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderNo         String        @map("order_no") @db.VarChar(64)
+  cityId          String        @map("city_id") @db.Uuid
+  companyId       String        @map("company_id") @db.Uuid
+  buyerId         String        @map("buyer_id") @db.Uuid
+  productId       String        @map("product_id") @db.Uuid
+  snapshot        Json          @db.JsonB
+  amount          Int
+  state           String        @default("pending") @db.VarChar(32)
+  paidAt          DateTime?     @map("paid_at") @db.Timestamptz(3)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  companyMember   CompanyMember @relation("OrderToCompanyMember", fields: [companyId, buyerId], references: [companyId, userId], onDelete: Restrict, onUpdate: Cascade)
+  product         Product       @relation("OrderToProduct", fields: [productId, cityId], references: [id, cityId], onDelete: Restrict, onUpdate: Cascade)
+  paymentList     Payment[]     @relation("PaymentToOrder")
+  membershipList  Membership[]  @relation("MembershipToOrder")
+  entitlementList Entitlement[] @relation("EntitlementToOrder")
+
+  @@unique([orderNo])
+  @@unique([id, companyId, cityId])
+  @@index([companyId, createdAt])
+  @@index([cityId, state, createdAt])
+  @@map("zz-order")
+}
+
+/// 支付尝试
+model Payment {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId     String    @map("order_id") @db.Uuid
+  attemptNo   String    @map("attempt_no") @db.VarChar(64)
+  provider    String    @db.VarChar(32)
+  providerRef String?   @map("provider_ref") @db.VarChar(100)
+  amount      Int
+  state       String    @default("pending") @db.VarChar(32)
+  paidAt      DateTime? @map("paid_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  order       Order     @relation("PaymentToOrder", fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  refundList  Refund[]  @relation("RefundToPayment")
+
+  @@unique([attemptNo])
+  @@unique([provider, providerRef])
+  @@index([orderId, state])
+  @@map("zz-payment")
+}
+
+/// 退款记录
+model Refund {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  paymentId  String    @map("payment_id") @db.Uuid
+  refundNo   String    @map("refund_no") @db.VarChar(64)
+  amount     Int
+  reason     String    @db.VarChar(300)
+  state      String    @default("pending") @db.VarChar(32)
+  refundedAt DateTime? @map("refunded_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  payment    Payment   @relation("RefundToPayment", fields: [paymentId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([refundNo])
+  @@index([paymentId, state])
+  @@map("zz-refund")
+}
+
+/// 企业会员期
+model Membership {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId   String    @map("order_id") @db.Uuid
+  companyId String    @map("company_id") @db.Uuid
+  cityId    String    @map("city_id") @db.Uuid
+  startsAt  DateTime  @map("starts_at") @db.Timestamptz(3)
+  endsAt    DateTime  @map("ends_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  order     Order     @relation("MembershipToOrder", fields: [orderId, companyId, cityId], references: [id, companyId, cityId], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([orderId])
+  @@index([companyId, cityId, endsAt])
+  @@map("zz-membership")
+}
+
+/// 企业权益账户
+model Entitlement {
+  id               String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId          String         @map("order_id") @db.Uuid
+  companyId        String         @map("company_id") @db.Uuid
+  cityId           String         @map("city_id") @db.Uuid
+  kind             String         @db.VarChar(32)
+  total            Int
+  remaining        Int
+  startsAt         DateTime       @map("starts_at") @db.Timestamptz(3)
+  endsAt           DateTime       @map("ends_at") @db.Timestamptz(3)
+  revokedAt        DateTime?      @map("revoked_at") @db.Timestamptz(3)
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  order            Order          @relation("EntitlementToOrder", fields: [orderId, companyId, cityId], references: [id, companyId, cityId], onDelete: Restrict, onUpdate: Cascade)
+  benefitEntryList BenefitEntry[] @relation("BenefitEntryToEntitlement")
+
+  @@unique([orderId, kind])
+  @@unique([id, companyId, cityId, kind])
+  @@index([companyId, cityId, kind, endsAt])
+  @@map("zz-entitlement")
+}
+
+/// 权益扣减与返还流水
+model BenefitEntry {
+  id                 String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  entitlementId      String           @map("entitlement_id") @db.Uuid
+  companyId          String           @map("company_id") @db.Uuid
+  cityId             String           @map("city_id") @db.Uuid
+  kind               String           @db.VarChar(32)
+  actorId            String           @map("actor_id") @db.Uuid
+  requestNo          String           @map("request_no") @db.VarChar(80)
+  delta              Int
+  balanceAfter       Int              @map("balance_after")
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  entitlement        Entitlement      @relation("BenefitEntryToEntitlement", fields: [entitlementId, companyId, cityId, kind], references: [id, companyId, cityId, kind], onDelete: Restrict, onUpdate: Cascade)
+  companyMember      CompanyMember    @relation("BenefitEntryToCompanyMember", fields: [companyId, actorId], references: [companyId, userId], onDelete: Restrict, onUpdate: Cascade)
+  resumeDownloadList ResumeDownload[] @relation("ResumeDownloadToBenefitEntry")
+  jobPinList         JobPin[]         @relation("JobPinToBenefitEntry")
+  adCampaignList     AdCampaign[]     @relation("AdCampaignToBenefitEntry")
+
+  @@unique([requestNo])
+  @@unique([id, companyId, cityId, kind])
+  @@index([entitlementId, createdAt])
+  @@map("zz-benefit-entry")
+}
+
+/// 简历下载凭证
+model ResumeDownload {
+  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  consentId     String        @map("consent_id") @db.Uuid
+  companyId     String        @map("company_id") @db.Uuid
+  cityId        String        @map("city_id") @db.Uuid
+  entryId       String        @map("entry_id") @db.Uuid
+  kind          String        @default("download") @db.VarChar(32)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  resumeConsent ResumeConsent @relation("ResumeDownloadToResumeConsent", fields: [consentId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
+  benefitEntry  BenefitEntry  @relation("ResumeDownloadToBenefitEntry", fields: [entryId, companyId, cityId, kind], references: [id, companyId, cityId, kind], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([entryId])
+  @@index([consentId, createdAt])
+  @@map("zz-resume-download")
+}
+
+/// 职位置顶排期
+model JobPin {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  jobId        String       @map("job_id") @db.Uuid
+  companyId    String       @map("company_id") @db.Uuid
+  cityId       String       @map("city_id") @db.Uuid
+  entryId      String       @map("entry_id") @db.Uuid
+  kind         String       @default("pin") @db.VarChar(32)
+  startsAt     DateTime     @map("starts_at") @db.Timestamptz(3)
+  endsAt       DateTime     @map("ends_at") @db.Timestamptz(3)
+  cancelledAt  DateTime?    @map("cancelled_at") @db.Timestamptz(3)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  job          Job          @relation("JobPinToJob", fields: [jobId, companyId, cityId], references: [id, companyId, cityId], onDelete: Restrict, onUpdate: Cascade)
+  benefitEntry BenefitEntry @relation("JobPinToBenefitEntry", fields: [entryId, companyId, cityId, kind], references: [id, companyId, cityId, kind], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([entryId])
+  @@index([cityId, startsAt, endsAt])
+  @@index([jobId, endsAt])
+  @@map("zz-job-pin")
+}
+
+/// 城市广告位
+model AdSlot {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  cityId         String       @map("city_id") @db.Uuid
+  channel        String       @db.VarChar(32)
+  code           String       @db.VarChar(60)
+  name           String       @db.VarChar(100)
+  enabled        Boolean      @default(true)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  city           City         @relation("AdSlotToCity", fields: [cityId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  adCampaignList AdCampaign[] @relation("AdCampaignToAdSlot")
+
+  @@unique([cityId, channel, code])
+  @@unique([id, cityId])
+  @@map("zz-ad-slot")
+}
+
+/// 广告投放计划
+model AdCampaign {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slotId       String       @map("slot_id") @db.Uuid
+  cityId       String       @map("city_id") @db.Uuid
+  companyId    String       @map("company_id") @db.Uuid
+  entryId      String       @map("entry_id") @db.Uuid
+  kind         String       @default("ad") @db.VarChar(32)
+  title        String       @db.VarChar(120)
+  mediaKey     String       @map("media_key") @db.VarChar(400)
+  targetUrl    String       @map("target_url") @db.VarChar(1000)
+  startsAt     DateTime     @map("starts_at") @db.Timestamptz(3)
+  endsAt       DateTime     @map("ends_at") @db.Timestamptz(3)
+  state        String       @default("pending") @db.VarChar(32)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  adSlot       AdSlot       @relation("AdCampaignToAdSlot", fields: [slotId, cityId], references: [id, cityId], onDelete: Restrict, onUpdate: Cascade)
+  benefitEntry BenefitEntry @relation("AdCampaignToBenefitEntry", fields: [entryId, companyId, cityId, kind], references: [id, companyId, cityId, kind], onDelete: Restrict, onUpdate: Cascade)
+  adDailyList  AdDaily[]    @relation("AdDailyToAdCampaign")
+
+  @@unique([entryId])
+  @@index([slotId, state, startsAt, endsAt])
+  @@index([companyId, createdAt])
+  @@map("zz-ad-campaign")
+}
+
+/// 广告每日统计
+model AdDaily {
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  campaignId  String     @map("campaign_id") @db.Uuid
+  statDate    DateTime   @map("stat_date") @db.Date
+  impressions Int        @default(0)
+  clicks      Int        @default(0)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  adCampaign  AdCampaign @relation("AdDailyToAdCampaign", fields: [campaignId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([campaignId, statDate])
+  @@map("zz-ad-daily")
+}
