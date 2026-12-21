@@ -1,6 +1,11 @@
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: false },
+  $development: {
+    routeRules: {
+      '/api/**': { proxy: 'http://127.0.0.1:3001/api/**' },
+    },
+  },
   app: {
     head: {
       htmlAttrs: { lang: 'zh-CN' },

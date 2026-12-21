@@ -4,6 +4,8 @@
 
 ## 启动和更新
 
+本页介绍全容器模式。日常本地开发见[根目录启动说明](../../README.md)。从全容器模式切换时执行 `docker compose stop web admin api`，然后运行 `pnpm dev`。要切回全容器模式，先在开发终端按 Ctrl+C，再执行下方命令。
+
 ```powershell
 node infrastructure/docker/prepare.mjs
 docker compose config --quiet
@@ -18,7 +20,9 @@ docker compose ps
 | web | [官网](http://127.0.0.1:3000/) · [WAP](http://127.0.0.1:3000/wap) · [企业中心](http://127.0.0.1:3000/company) | Nuxt SSR |
 | admin | [后台](http://127.0.0.1:5173/) | Nginx 托管 Vite 构建产物 |
 | api | [进程检查](http://127.0.0.1:3001/api/v1/health) · [数据库检查](http://127.0.0.1:3001/api/v1/health/db) | NestJS |
-| db | Compose 内网 db:5432 | PostgreSQL 16 + PostGIS 3.5，无宿主机端口 |
+| db | Compose 内网 db:5432 | PostgreSQL 16 + PostGIS 3.5，基础配置不发布宿主机端口 |
+
+开发模式额外加载 [docker-compose.dev.yml](../../docker-compose.dev.yml)，只向本机发布 `127.0.0.1:5433`。本机已有的 `docker-compose.override.yml` 也可能提供相同映射。两个模式复用同一个外部数据卷，本地调试的写入会保留。服务器上只使用基础配置，勿复制本机的 override 文件或密码。
 
 更新全部应用时执行 `docker compose up -d --build --wait`。仅更新官网可执行 `docker compose up -d --build --wait web`。查看后端日志可用 `docker compose logs --tail 100 api`。使用 `docker compose stop` 停止，使用 `docker compose start` 恢复。
 

@@ -4,14 +4,14 @@
 
 ## 快速启动
 
-本机验证环境为 Node.js 24.13.0 和 pnpm 10.33.0。首次拉取后在仓库根目录运行以下命令。
+本地开发使用 Node.js 24、pnpm 10 和 Docker Desktop（Linux 容器）。官网、运营后台与 NestJS 在本机监听源码变化，只有 PostgreSQL/PostGIS 在 Docker 内运行。首次拉取后在仓库根目录安装依赖并启动。
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Windows PowerShell 若限制脚本执行，可将 `pnpm` 写成 `pnpm.cmd`。无需数据库、云服务凭据或额外的环境文件。按 Ctrl+C 停止开发服务。
+日常只需 `pnpm dev`。它先执行 `pnpm dev:db`，准备本机密码与外部卷并等待数据库就绪，再并行启动三个应用。如果此前启动过整套 Compose，先执行 `docker compose stop web admin api` 释放端口。Windows PowerShell 若限制脚本执行，可使用 `pnpm.cmd`。按 Ctrl+C 停止本地开发服务，数据库继续运行。
 
 | 应用 | 单独启动 | 默认地址 |
 | --- | --- | --- |
@@ -19,7 +19,9 @@ Windows PowerShell 若限制脚本执行，可将 `pnpm` 写成 `pnpm.cmd`。无
 | [运营后台](./apps/admin/) | `pnpm dev:admin` | [后台首页](http://127.0.0.1:5173/) |
 | [后端服务](./apps/api/) | `pnpm dev:api` | [健康检查](http://127.0.0.1:3001/api/v1/health) |
 
-后端启动时从进程环境读取 `HOST` 与 `PORT`，默认值见 [apps/api/.env.example](./apps/api/.env.example)。
+单独启动应用时，先用 `pnpm dev:db` 和 `pnpm dev:api` 准备数据服务。后端开发命令从 [dev.env](./apps/api/dev.env) 读取默认配置，通过本机 `127.0.0.1:5433` 连接 `zhangzhao`。登录用户为 `zz_api`，密码读取自本机 `.secrets/app_db_password`。该账号目前只获授业务表 `zz-city` 的查询权限。
+
+官网和运营后台的开发服务器都把 `/api/` 请求转发给本地 NestJS。前端可直接使用 `fetch('/api/v1/health/db')`，不需要数据库凭据。点击[官网代理](http://127.0.0.1:3000/api/v1/health/db)、[后台代理](http://127.0.0.1:5173/api/v1/health/db)或[后端直连](http://127.0.0.1:3001/api/v1/health/db)应得到相同的 `{"status":"ok"}`。
 
 ## 检查与构建
 
