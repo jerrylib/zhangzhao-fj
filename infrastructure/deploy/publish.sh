@@ -39,6 +39,10 @@ print(f"Stream complete: {total/1048576:.1f} MiB. Waiting for docker load.", fil
   echo "ECS loaded $*"
 }
 
+if ! remote 'docker image inspect nginx:stable-alpine >/dev/null 2>&1 || timeout 180 docker pull nginx:stable-alpine'; then
+  docker pull nginx:stable-alpine
+  send_images nginx:stable-alpine
+fi
 echo "Checking PostGIS on ECS"
 if ! remote 'docker image inspect postgis/postgis:16-3.5 >/dev/null 2>&1 || timeout 180 docker pull postgis/postgis:16-3.5'; then
   echo "ECS pull unavailable. Sending PostGIS separately from runner."
@@ -47,7 +51,7 @@ if ! remote 'docker image inspect postgis/postgis:16-3.5 >/dev/null 2>&1 || time
 fi
 send_images "${images[@]}"
 echo "Uploading release configuration"
-tar -czf - docker-compose.yml docker-compose.prod.yml infrastructure/deploy/activate.sh \
+tar -czf - --transform='s,^config/,defaults/,' config/api.env config/db.env config/admin/default.conf config/nginx/default.conf docker-compose.yml docker-compose.prod.yml infrastructure/deploy/activate.sh \
   infrastructure/docker/prepare.mjs infrastructure/docker/30-app-role.sql infrastructure/docker/31-discovery.sql \
   apps/api/prisma/001_init.sql apps/api/prisma/002_fuzhou.sql apps/api/prisma/003_admin.sql \
   | remote "cd \"\$HOME/$target\" && tar -xzf -"

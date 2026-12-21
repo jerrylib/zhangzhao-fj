@@ -15,4 +15,5 @@ coverage/
 Thumbs.db
 .secrets/
 backups/
+/config/certs/
 /docker-compose.override.yml

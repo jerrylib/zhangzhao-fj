@@ -15,10 +15,7 @@ services:
   db:
     image: postgis/postgis:16-3.5
     restart: unless-stopped
-    environment:
-      POSTGRES_DB: zhangzhao
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    env_file: ./config/db.env
     secrets: [postgres_password, app_db_password, admin_db_password, admin_initial_hash]
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -29,7 +26,7 @@ services:
       - ./apps/api/prisma/003_admin.sql:/docker-entrypoint-initdb.d/32-admin.sql:ro
     healthcheck:
       <<: *health
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d zhangzhao"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
     stop_grace_period: 60s
     networks: [data]
 
@@ -41,13 +38,9 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    env_file: ./config/api.env
     environment:
-      PGHOST: db
-      PGPORT: "5432"
-      PGDATABASE: zhangzhao
-      PGUSER: zz_api
       ADMIN_SECURE_COOKIE: "${ADMIN_SECURE_COOKIE:-false}"
-      PGPASSWORD_FILE: /run/secrets/app_db_password
     secrets: [app_db_password, admin_db_password]
     ports:
       - "127.0.0.1:${API_PORT:-3001}:3001"
@@ -71,12 +64,14 @@ services:
     build:
       <<: *build
       target: admin
+    volumes:
+      - ./config/admin:/etc/nginx/conf.d:ro
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${ADMIN_PORT:-5173}:80"
+      - "127.0.0.1:${ADMIN_PORT:-5173}:5173"
     healthcheck:
       <<: *health
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5173/"]
 
 networks:
   data:

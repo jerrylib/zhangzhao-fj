@@ -10,6 +10,42 @@ tag=$(basename "$release")
 exec 9>"$root/deploy.lock"
 flock -n 9 || { echo 'Another release is being activated.' >&2; exit 1; }
 
+# Keep host configuration independent of the SSH user's home and release path.
+config=/home/deploy/config
+if [[ ! -d /home/deploy ]]; then
+  echo "Create /home/deploy and grant the deployment user access to $config first." >&2
+  exit 1
+fi
+if [[ ! -e "$config" && -d "$root/config" ]]; then
+  echo "Copying existing configuration to $config"
+  cp -aT "$root/config" "$config"
+fi
+mkdir -p "$config"/{admin,nginx,certs}
+for file in api.env db.env admin/default.conf nginx/default.conf; do
+  if [[ ! -e "$config/$file" ]]; then
+    cp "$release/defaults/$file" "$config/$file"
+  fi
+done
+ln -sfnT "$config" "$release/config"
+
+# Validate host-managed files before touching the database or running services.
+for file in fullchain.pem privkey.pem; do
+  if [[ ! -s "$config/certs/$file" ]]; then
+    echo "Missing TLS file: $config/certs/$file. Install the certificate chain and key on ECS." >&2
+    exit 1
+  fi
+done
+docker run --rm --pull never --network none --entrypoint nginx \
+  -v "$config/nginx:/etc/nginx/conf.d:ro" \
+  -v "$config/certs:/etc/nginx/certs:ro" nginx:stable-alpine -t
+docker run --rm --pull never --network none --entrypoint nginx \
+  -v "$config/admin:/etc/nginx/conf.d:ro" nginx:stable-alpine -t
+if ! grep -Eq '^[[:space:]]*listen[[:space:]]+443[[:space:]]+ssl' "$config"/nginx/*.conf ||
+   ! grep -Eq '^[[:space:]]*listen[[:space:]]+5173[[:space:];]' "$config"/admin/*.conf; then
+  echo "Update $config/nginx and $config/admin for HTTPS and admin:5173. See $release/defaults." >&2
+  exit 1
+fi
+
 volume=zhangzhao-fj-pg16-data
 secrets="$root/.secrets"
 previous=$(readlink -f "$root/current" || true)
@@ -41,13 +77,16 @@ ln -sfnT "$secrets" "$release/.secrets"
 compose "$release" config --quiet
 compose "$release" up -d --no-build --pull never --no-recreate --wait --wait-timeout 180 db
 # Initialization scripts only run on an empty volume. Never reset or blindly replay them.
-compose "$release" exec -T db psql -X -v ON_ERROR_STOP=1 -U postgres -d zhangzhao <<'SQL'
+compose "$release" exec -T db sh -c 'exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
 SELECT 1 FROM "zz-admin-session", "zz-role", "zz-staff-role", "zz-city" LIMIT 0;
 SQL
 
 start_apps() {
   local dir=$1
   compose "$dir" up -d --pull never --no-build --no-deps --wait --wait-timeout 150 api web admin || return 1
+  if [[ -f "$dir/defaults/nginx/default.conf" ]]; then
+    compose "$dir" up -d --pull never --no-build --no-deps --wait --wait-timeout 90 gateway || return 1
+  fi
   local url
   for url in 3001/api/v1/health/db 3000/api/v1/discovery 5173/api/v1/health; do
     curl -fsS --retry 3 --retry-all-errors --max-time 12 "http://127.0.0.1:$url" -o /dev/null || return 1

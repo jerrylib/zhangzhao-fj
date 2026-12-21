@@ -75,7 +75,7 @@ export class AdminStore implements OnModuleDestroy {
   private readonly logger = new Logger('AdminStore')
   private readonly attempts = new Map<string, { until: number; count: number }>()
   private readonly db = new Pool({
-    user: 'zz_admin_api',
+    user: process.env.ADMIN_PGUSER || 'zz_admin_api',
     max: 8,
     connectionTimeoutMillis: 4000,
     statement_timeout: 8000,

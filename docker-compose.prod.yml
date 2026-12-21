@@ -1,5 +1,19 @@
 # Use together with docker-compose.yml. Only GitHub Actions builds the images.
 services:
+  gateway:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./config/nginx:/etc/nginx/conf.d:ro
+      - ./config/certs:/etc/nginx/certs:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/gateway-health"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
   web:
     image: zhangzhao-fj-web:${RELEASE_TAG:?Release tag required}
   api:
@@ -8,3 +22,5 @@ services:
       ADMIN_SECURE_COOKIE: "true"
   admin:
     image: zhangzhao-fj-admin:${RELEASE_TAG:?Release tag required}
+    ports: !override
+      - "127.0.0.1:5173:5173"

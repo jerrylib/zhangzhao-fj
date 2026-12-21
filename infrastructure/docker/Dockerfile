@@ -49,4 +49,4 @@ CMD ["node", ".output/server/index.mjs"]
 FROM nginx:stable-alpine AS admin
 COPY infrastructure/nginx/admin.conf /etc/nginx/conf.d/default.conf
 COPY --from=build-admin /workspace/apps/admin/dist/ /usr/share/nginx/html/
-EXPOSE 80
+EXPOSE 5173
