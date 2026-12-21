@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const devLogin = import.meta.dev
 import { ArrowRight, BriefcaseBusiness, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, MapPin, Menu, RotateCw, Search, SlidersHorizontal, Smartphone, X } from '@lucide/vue'
 import { salary, workLabels as labels, type WorkType } from '~/utils/recruitment'
 
@@ -92,6 +93,7 @@ onUnmounted(() => {
           <button :class="{current:filters.type==='intern' && tab!=='companies'}" @click="chooseType('intern')">实习</button>
           <a class="mobile-only" href="/company">企业招聘中心</a>
         </nav>
+        <DemoLogin v-if="devLogin" />
         <div class="links">
           <a class="row" :href="onWap ? '/' : '/wap'"><Smartphone :size="17"/>{{ onWap ? '电脑版' : '手机版' }}</a>
           <a href="/company" class="employer row"><BriefcaseBusiness :size="17"/>我要招聘</a>

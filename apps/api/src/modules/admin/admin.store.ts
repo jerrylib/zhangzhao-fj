@@ -64,7 +64,7 @@ export async function hashPassword(pass: string) {
   const salt = randomBytes(16).toString('hex')
   return salt + ':' + (await derive(pass, salt)).toString('hex')
 }
-async function verify(pass: string, hash?: string) {
+export async function verify(pass: string, hash?: string) {
   const [salt, key] = (hash || '').split(':')
   const test = await derive(pass, salt || '00000000000000000000000000000000')
   return !!key && key.length === 128 && timingSafeEqual(Buffer.from(key, 'hex'), test)
