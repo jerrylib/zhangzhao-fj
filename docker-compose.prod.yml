@@ -1,0 +1,10 @@
+# Use together with docker-compose.yml. Only GitHub Actions builds the images.
+services:
+  web:
+    image: zhangzhao-fj-web:${RELEASE_TAG:?Release tag required}
+  api:
+    image: zhangzhao-fj-api:${RELEASE_TAG:?Release tag required}
+    environment:
+      ADMIN_SECURE_COOKIE: "true"
+  admin:
+    image: zhangzhao-fj-admin:${RELEASE_TAG:?Release tag required}

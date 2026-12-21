@@ -20,6 +20,15 @@
 
 新卷自动执行 [31-discovery.sql](../../infrastructure/docker/31-discovery.sql)。已有数据库升级时需单独执行此授权脚本，本机已应用。该脚本仅增加公开查询的列级 SELECT 权限。
 
+## 公开详情页
+
+| 页面 | Web 路由 | WAP 路由 | 查询接口 |
+| --- | --- | --- | --- |
+| 企业详情 | `/company/:id` | `/wap/company/:id` | `GET /api/v1/discovery/companies/:id?page=1` |
+| 岗位详情 | `/job/:id` | `/wap/job/:id` | `GET /api/v1/discovery/jobs/:id` |
+
+`:id` 使用对应记录的 UUID。企业详情包含简介、行业、规模、在招岗位总数及分页列表，每页 12 条。岗位详情包含职位描述、薪资、福利、工作要求和所属企业的 `company_id`。只展示已开通城市中通过认证的在招企业和有效公开岗位。无效 ID、不可见记录或没有对应岗位的分页返回 404，页码格式错误或超出 1 至 10000 的范围返回 400。`/company` 仍为企业招聘中心。
+
 ## 健康检查
 
 `GET /health` 无需登录。正常响应为 HTTP 200。

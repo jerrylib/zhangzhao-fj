@@ -7,7 +7,9 @@ process.chdir(fileURLToPath(new URL('../../', import.meta.url)))
 const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8' }).trim()
 const volume = 'zhangzhao-fj-pg16-data'
 const files = ['.secrets/postgres_password', '.secrets/app_db_password']
-const exists = docker('volume', 'ls', '--format', '{{.Name}}').split(/\r?\n/).includes(volume)
+// The ECS release script provisions the volume on the host, outside the credentials container.
+const secretsOnly = process.argv.includes('--secrets-only')
+const exists = !secretsOnly && docker('volume', 'ls', '--format', '{{.Name}}').split(/\r?\n/).includes(volume)
 if (exists && files.some(file => !existsSync(file))) {
   throw new Error('Existing database volume found. Restore the original .secrets files before starting.')
 }
@@ -28,5 +30,5 @@ if (!existsSync('.secrets/admin_initial_hash')) {
   writeFileSync('.secrets/admin-initial.txt', pass, options)
   writeFileSync('.secrets/admin_initial_hash', salt + ':' + key.toString('hex'), options)
 }
-if (!exists) docker('volume', 'create', volume)
-console.log('Database volume and local secrets ready.')
+if (!exists && !secretsOnly) docker('volume', 'create', volume)
+console.log(secretsOnly ? 'Deployment credentials ready.' : 'Database volume and local secrets ready.')

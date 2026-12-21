@@ -1,5 +1,7 @@
 # Docker Compose 本地部署
 
+要从 GitHub 的 master 分支自动发布到阿里云 ECS，请参阅 [GitHub Actions 部署与回滚](./github-ecs.md)。
+
 在仓库根目录使用 Docker Desktop 的 Linux 容器模式。已验证 Docker Engine 28.3、Compose 2.38、Node.js 24。配置入口为 [docker-compose.yml](../../docker-compose.yml)。仅供本机开发和验收，未设置公网访问。
 
 ## 启动和更新

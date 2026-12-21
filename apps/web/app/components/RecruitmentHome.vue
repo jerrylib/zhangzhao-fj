@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ArrowRight, BriefcaseBusiness, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, MapPin, Menu, RotateCw, Search, SlidersHorizontal, Smartphone, X } from '@lucide/vue'
+import { salary, workLabels as labels, type WorkType } from '~/utils/recruitment'
 
 type Place = {id: string; name: string}
 type Site = Place & {slug: string}
-type WorkType = 'full_time' | 'part_time' | 'intern' | 'temporary'
 type Listing = {
   id: string; company: string; industry?: string; title?: string; description?: string
   education?: string; experience_months?: number; area?: string; benefits?: string[]
@@ -14,16 +14,13 @@ interface Result {
   site: Site; cities: Site[]; areas: Place[]; categories: Place[]
   workTypes: WorkType[]; mode: string; page: number; hasMore: boolean; items: Listing[]
 }
-const labels = { full_time: '全职工作', part_time: '兼职工作', intern: '实习岗位', temporary: '短期用工' }
 const tabs = { recommended: '推荐职位', latest: '最新发布', companies: '在招企业' }
 const initial = { city: 'fuzhou', mode: 'jobs', sort: 'recommended', q: '', area: '', category: '', type: '', page: 1 }
-const filters = ref({ ...initial })
-const keyword = ref('')
-const searchMode = ref('jobs')
+const filters = useState('discovery-filters', () => ({ ...initial }))
+const keyword = ref(filters.value.q)
+const searchMode = ref(filters.value.mode)
 const open = ref('')
 const section = ref<HTMLElement>()
-const detail = ref<HTMLDialogElement>()
-const selection = ref<Listing>()
 const { data, status, refresh } = await useFetch<Result>('/api/v1/discovery', { query: filters, retry: 0 })
 const city = computed(() => data.value?.site.name || '')
 const tab = computed(() => filters.value.mode === 'companies' ? 'companies' : filters.value.sort)
@@ -54,17 +51,6 @@ function chooseType(key: string) {
 }
 function selectTab(key: string) {
   navigate(key === 'companies' ? { mode: 'companies' } : { sort: key, mode: 'jobs' })
-}
-function show(item: Listing) {
-  selection.value = item
-  detail.value?.showModal()
-}
-function salary(row: Listing) {
-  const unit = ({month:'月',day:'天',hour:'小时',piece:'件'} as Record<string,string>)[row.salary_unit || '']
-  if (!unit || row.salary_min == null || row.salary_max == null) return '薪资面议'
-  const low = row.salary_min / 100
-  const high = row.salary_max / 100
-  return (low === high ? low : low + '–' + high) + ' 元/' + unit
 }
 function search() {
   navigate({ q: keyword.value.trim(), mode: searchMode.value })
@@ -183,13 +169,14 @@ onUnmounted(() => {
             <button v-if="hasFilter" class="retry" @click="reset()">清空筛选条件</button>
           </div>
           <div v-else class="cards">
-            <button v-for="item in data.items" :key="item.id" class="listing" @click="show(item)">
+            <NuxtLink v-for="item in data.items" :key="item.id" class="listing" no-prefetch
+              :to="(onWap ? '/wap' : '') + (data.mode === 'companies' ? '/company/' : '/job/') + item.id">
               <span class="cardtop"><strong>{{ item.title || item.company }}</strong><b>{{ item.title ? salary(item) : item.openings+' 个职位' }}</b></span>
               <span v-if="item.title">{{ [city,item.area,item.education,item.work_type && labels[item.work_type]].filter(Boolean).join(' · ') }}</span>
               <span v-else>{{ [item.industry,item.size_band].filter(Boolean).join(' · ') }}</span>
               <span class="tags"><small v-for="text in (item.benefits || item.titles)?.slice(0,3)" :key="text">{{ text }}</small></span>
               <span class="cardfoot row"><Building2 :size="16"/>{{ item.title ? item.company : '企业简介' }}<ArrowRight :size="16"/></span>
-            </button>
+            </NuxtLink>
           </div>
           <div v-if="data && (data.page>1 || data.hasMore)" class="pager row">
             <button aria-label="上一页" :disabled="data.page<=1" @click="navigate({page:data.page-1})"><ChevronLeft/></button>
@@ -200,27 +187,8 @@ onUnmounted(() => {
       </div>
     </main>
     <footer class="wrap"><span>掌招福建 · {{ city }}站</span><a href="/company">企业招聘中心 <ChevronRight :size="14"/></a></footer>
-    <dialog ref="detail" @click.self="detail?.close()">
-      <article v-if="selection">
-        <button class="close" aria-label="关闭详情" @click="detail?.close()"><X/></button>
-        <h2>{{ selection.title || selection.company }}</h2>
-        <template v-if="selection.title">
-          <b>{{ salary(selection) }}</b>
-          <p>{{ [selection.company,city,selection.area,selection.education,selection.experience_months ? selection.experience_months+' 个月经验' : '',selection.work_type && labels[selection.work_type]].filter(Boolean).join(' · ') }}</p>
-          <p>{{ selection.benefits?.join(' · ') }}</p>
-          <p>{{ selection.description }}</p>
-        </template>
-        <template v-else>
-          <p>{{ [selection.industry,selection.size_band].filter(Boolean).join(' · ') }}</p>
-          <p>{{ selection.intro }}</p>
-          <strong>在招职位 · {{ selection.openings }}</strong><p>{{ selection.titles?.join('、') }}</p>
-        </template>
-      </article>
-    </dialog>
   </div>
   </div>
 </template>
 
 <style scoped src="./recruitment.css"></style>
-
-<style>body { margin: 0; }</style>

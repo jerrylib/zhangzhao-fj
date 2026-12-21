@@ -7,11 +7,13 @@ export default defineNuxtConfig({
   $production: {
     routeRules: {
       '/api/v1/discovery': { proxy: 'http://api:3001/api/v1/discovery' },
+      '/api/v1/discovery/**': { proxy: 'http://api:3001/api/v1/discovery/**' },
     },
   },
   $development: {
     routeRules: {
-      '/api/**': { proxy: 'http://127.0.0.1:3001/api/**' },
+      // Avoid forwarding an upstream keep-alive response to a closing dev client.
+      '/api/**': { proxy: { to: 'http://127.0.0.1:3001/api/**', headers: { connection: 'close' } } },
     },
   },
   app: {

@@ -89,19 +89,13 @@ footer.wrap{justify-content:space-between;color:#7e8fa7;font-size:13px;padding:2
 .cards .listing:hover{border-color:#89afff;box-shadow:0 8px 20px #1542a010}
 .cardtop{justify-content:space-between;width:100%;gap:12px}
 .cardtop strong{font-size:17px;color:var(--ink)}
-.cardtop b,article b{color:#ef6533}
+.cardtop b{color:#ef6533}
 .tags{flex-wrap:wrap;gap:6px}
 .tags small{padding:4px 7px;background:#f4f7fb;border-radius:5px}
 .cardfoot{margin-top:auto;border-top:1px solid #ecf0f6;padding-top:14px;width:100%}
 .cardfoot svg:last-child{margin-left:auto}
 .pager{justify-content:center;padding:15px;gap:20px}
 .pager button{display:flex}
-dialog{border:0;border-radius:22px;width:min(90vw,520px);color:var(--ink);padding:0}
-dialog::backdrop{background:#0e234670}
-article{padding:32px;overflow-wrap:anywhere}
-article .close{float:right;color:var(--muted)}
-article h2{margin-bottom:12px!important}
-article p{white-space:pre-line;color:#4d6481;line-height:1.9;margin:16px 0!important}
 @container (max-width:1080px){
   .place{margin:0 28px 0 15px}
   .links{gap:14px}
