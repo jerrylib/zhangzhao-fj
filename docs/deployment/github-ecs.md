@@ -102,17 +102,21 @@ curl -fsS http://127.0.0.1:3001/api/v1/health/db
 | /home/deploy/config/db.env | 内置 PostgreSQL 初始化参数 |
 | ~/zhangzhao-fj-deploy/.secrets/ | 独立保存 postgres_password、app_db_password、admin_db_password 等凭据 |
 
-默认域名 zhangzhao-fj.com 和 www.zhangzhao-fj.com 转发到 web:3000，admin.zhangzhao-fj.com 转发到 admin:5173，api.zhangzhao-fj.com 转发到 api:3001。替换实际域名时同步调整 HTTP 和 HTTPS 的 server_name、DNS 和安全组。保留默认站点 /gateway-health 健康检查。
+www.zhangzhao-fj.com 转发到 web:3000，admin.zhangzhao-fj.com 转发到 admin:5173，api.zhangzhao-fj.com 转发到 api:3001。根域名的 HTTP 请求会跳转到 HTTPS 官网并保留路径和查询参数。直接访问 https://zhangzhao-fj.com 需要额外配置覆盖根域名的证书，目前默认拒绝该 TLS 握手。保留默认站点 /gateway-health 健康检查。
 
-首次发布前，以部署账号在 ECS 安装覆盖全部域名的 PEM 证书链和匹配的私钥。泛域名 *.zhangzhao-fj.com 不覆盖根域名。以下两条 install 命令中的源路径请换成实际证书路径。
+入口 Nginx 按域名选择证书。启用新版配置前，以部署账号将三套 PEM 证书链和匹配的私钥放到 `/home/deploy/config/certs/`。官网沿用已有文件名，API 和后台保留阿里云 Nginx 下载包中的域名文件名。请将下方源路径替换为实际路径，已有官网证书可跳过对应的两条命令。
 
 ```bash
 install -d -m 700 /home/deploy/config/certs
 install -m 644 /path/to/fullchain.pem /home/deploy/config/certs/fullchain.pem
 install -m 600 /path/to/privkey.pem /home/deploy/config/certs/privkey.pem
+for domain in api.zhangzhao-fj.com admin.zhangzhao-fj.com; do
+  install -m 644 "/path/to/$domain.pem" "/home/deploy/config/certs/$domain.pem"
+  install -m 600 "/path/to/$domain.key" "/home/deploy/config/certs/$domain.key"
+done
 ```
 
-已有 HTTP 配置不会被覆盖。升级前请对照仓库 config/nginx/default.conf 和 config/admin/default.conf 合并修改，确保网关使用 listen 443 ssl 和 admin:5173，后台使用 listen 5173。部署前会检查证书文件及 Nginx 语法。证书续期后需重载 gateway。
+发布脚本保留已有配置。先备份并将仓库 `config/nginx/default.conf` 中的改动合并到 ECS 的 `/home/deploy/config/nginx/default.conf`，确认每个 HTTPS 站点使用对应证书。部署时 nginx -t 会校验配置引用的文件，缺少证书或私钥不匹配时会停止部署。更新配置或续期后请按下方命令检查并重载 gateway。
 
 在 ECS 部署账号下执行以下命令，按需选择对应操作。
 
