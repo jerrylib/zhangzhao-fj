@@ -1,0 +1,15 @@
+node_modules/
+.pnpm-store/
+.turbo/
+.nuxt/
+.output/
+.vite/
+dist/
+coverage/
+*.tsbuildinfo
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db

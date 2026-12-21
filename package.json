@@ -1,0 +1,21 @@
+{
+  "name": "zhangzhao-fj",
+  "version": "0.0.0",
+  "private": true,
+  "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "dev:web": "pnpm --filter @zhangzhao/web dev",
+    "dev:api": "pnpm --filter @zhangzhao/api dev",
+    "dev:admin": "pnpm --filter @zhangzhao/admin dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "check": "pnpm typecheck && pnpm build"
+  },
+  "devDependencies": {
+    "turbo": "^2.5.0"
+  }
+}
