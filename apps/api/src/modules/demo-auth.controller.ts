@@ -1,3 +1,5 @@
+import { ConflictException, ForbiddenException, Header } from '@nestjs/common'
+import { AdminStore } from './admin/admin.store'
 import { BadRequestException, Body, Controller, Get, Post, Req, Res, UnauthorizedException } from '@nestjs/common'
 import { createHash, randomBytes } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
@@ -23,17 +25,31 @@ function session(req: Request) {
 }
 
 // Only registered for local development. Never bind simulated identities to production users.
-@Controller('auth')
+@Controller()
 export class DemoAuthController {
   private db: DatabaseSync
 
-  constructor() {
+  constructor(private readonly admins: AdminStore) {
     const dir = join(process.cwd(), '.demo-auth')
     mkdirSync(dir, { recursive: true })
     this.db = new DatabaseSync(join(dir, 'users.sqlite'))
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS users(phone TEXT PRIMARY KEY, name TEXT UNIQUE, hash TEXT);
       CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, phone TEXT REFERENCES users(phone), expires INTEGER);
+      CREATE TABLE IF NOT EXISTS courses(
+        id INTEGER PRIMARY KEY, title TEXT NOT NULL, fee INTEGER NOT NULL CHECK(fee>=0),
+        location TEXT NOT NULL, schedule TEXT NOT NULL, summary TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS enrollments(
+        course INTEGER REFERENCES courses(id) NOT NULL, owner TEXT REFERENCES users(phone) NOT NULL,
+        name TEXT NOT NULL, contact TEXT NOT NULL, created INTEGER NOT NULL,
+        PRIMARY KEY(course,owner)
+      );
+      INSERT OR IGNORE INTO courses VALUES
+        (1,'办公软件实务',0,'福州 · 鼓楼区','周六上午 · 4 课时','练习表格统计、文档排版与数据图表制作。'),
+        (2,'短视频拍摄与剪辑',399,'福州 · 台江区','周日下午 · 8 课时','从分镜设计到手机剪辑，完成一条短视频作品。'),
+        (3,'养老护理基础',0,'福州 · 晋安区','周三下午 · 6 课时','学习日常照护、辅助移位与居家安全知识。'),
+        (4,'咖啡制作入门',680,'福州 · 仓山区','周六下午 · 12 课时','练习意式浓缩萃取、奶泡打发和基础拉花。');
     `)
   }
 
@@ -44,14 +60,59 @@ export class DemoAuthController {
       .get(session(req), Date.now())
   }
 
-  @Get()
+  @Get('auth/training')
+  @Header('Cache-Control', 'private, no-store')
+  training(@Req() req: Request) {
+    const phone = this.current(req)?.phone ?? null
+    const courses = this.db.prepare(`
+      SELECT c.*, EXISTS(SELECT 1 FROM enrollments WHERE course=c.id AND owner=?) AS enrolled
+      FROM courses c ORDER BY id
+    `).all(phone)
+    return { phone, courses }
+  }
+
+  @Post('auth/training/enroll')
+  enroll(@Req() req: Request, @Body() body: unknown) {
+    if (!req.is('application/json') || req.headers['x-demo-auth'] !== '1') throw new ForbiddenException()
+    const user = this.current(req)
+    if (!user) throw new UnauthorizedException('请先登录')
+    const input = z.object({
+      course: z.number().int().positive(),
+      name: z.string().trim().min(1).max(40),
+      contact: z.string().trim().regex(/^1[3-9]\d{9}$/),
+    }).safeParse(body)
+    if (!input.success) throw new BadRequestException('请填写姓名和有效手机号')
+    const { course, name, contact } = input.data
+    if (!this.db.prepare('SELECT id FROM courses WHERE id=?').get(course))
+      throw new BadRequestException('培训班不存在')
+    const result = this.db.prepare(`
+      INSERT INTO enrollments VALUES(?,?,?,?,?) ON CONFLICT(course,owner) DO NOTHING
+    `).run(course, user.phone!, name, contact, Date.now())
+    if (!result.changes) throw new ConflictException('你已报名该培训班')
+    return { success: true }
+  }
+
+  @Get('admin/training')
+  @Header('Cache-Control', 'private, no-store')
+  async roster(@Req() req: Request) {
+    const admin = await this.admins.transaction(db => this.admins.current(db, req))
+    if (!admin.root) throw new ForbiddenException()
+    const rows = this.db.prepare(`
+      SELECT e.name, e.contact, e.created, u.name AS account, substr(e.owner,-4) AS suffix
+      FROM enrollments e JOIN users u ON u.phone=e.owner WHERE course=? ORDER BY created DESC
+    `)
+    return this.db.prepare('SELECT id,title,fee FROM courses ORDER BY id').all()
+      .map(course => ({ ...course, people: rows.all(course.id!) }))
+  }
+
+  @Get('auth')
   status(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     res.setHeader('Cache-Control', 'no-store')
     const user = this.current(req)
     return { user: user ? { name: user.name, suffix: String(user.phone).slice(-4) } : null }
   }
 
-  @Post(':action')
+  @Post('auth/:action')
   async change(@Req() req: Request, @Res({ passthrough: true }) res: Response, @Body() body: unknown) {
     if (!req.is('application/json') || req.headers['x-demo-auth'] !== '1') throw new BadRequestException()
     const action = req.params.action

@@ -13,6 +13,7 @@ const router = createRouter({
   routes: [
     { path: '/', component: Dashboard },
     { path: '/login', component: Login },
+    { path: '/training', component: () => import('./views/Training.vue') },
     { path: '/overview', component: Dashboard },
     { path: '/denied', component: { render: () => null } },
     { path: '/:page', component: Records },

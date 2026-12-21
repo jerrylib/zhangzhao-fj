@@ -10,7 +10,7 @@
 .portal p,.portal h1,.portal h2{margin:0}
 .portal svg{flex:none}
 .wrap{width:min(1160px,90%);margin:auto}
-.row,.bar,.brand,.links,nav,.tools,.tabs,.quick button,.blank,footer,footer a,.chips button,.cardtop,.tags{display:flex;align-items:center}
+.row,.bar,.brand,nav,.tools,.tabs,.quick button,.blank,footer,footer a,.chips button,.cardtop,.tags{display:flex;align-items:center}
 .row{gap:7px}
 .mast{position:relative;background:white;z-index:10}
 .bar{height:76px}
@@ -21,13 +21,11 @@
 .place .row{padding:5px 10px;background:#f0f6ff;color:var(--blue);font-size:14px;border-radius:8px;gap:4px}
 nav{gap:clamp(23px,3vw,46px);height:100%}
 nav button{height:100%;position:relative;font-size:16px!important}
-nav button.current,nav button:hover,.links a:first-child:hover,footer a:hover,.tabs button:hover{color:var(--blue)}
+nav button.current,nav button:hover,footer a:hover,.tabs button:hover{color:var(--blue)}
 nav button.current{font-weight:bold}
 nav button.current:after,.tabs .selected:after{position:absolute;content:"";bottom:0;left:50%;width:24px;height:3px;background:var(--blue);transform:translateX(-50%);border-radius:8px}
-.links{margin-left:auto;gap:26px;font-size:14px;color:#425774}
-.links .employer,.search .submit{background:linear-gradient(110deg,#327aff,#1754f5);color:white;font-weight:600}
-.links .employer{padding:11px 20px;border-radius:24px}
-.links .employer:hover,.search .submit:hover{background:#174de2}
+.search .submit{background:linear-gradient(110deg,#327aff,#1754f5);color:white;font-weight:600}
+.search .submit:hover{background:#174de2}
 .mobile-only{display:none}
 .hero{height:360px;background:radial-gradient(ellipse at 50% 48%,#ffffffc4 0,transparent 65%),linear-gradient(180deg,#deedff 0,#eef7ff 52%,#f4faff 77%,#d9ecff 78%,#f5f8fd 100%);text-align:center;position:relative;isolation:isolate}
 .scene{position:absolute;inset:0;z-index:-1;overflow:hidden}
@@ -98,7 +96,6 @@ footer.wrap{justify-content:space-between;color:#7e8fa7;font-size:13px;padding:2
 .pager button{display:flex}
 @container (max-width:1080px){
   .place{margin:0 28px 0 15px}
-  .links{gap:14px}
   .quick{gap:12px}
   .quick button{gap:10px}
   .quick img{width:50px}
@@ -110,7 +107,6 @@ footer.wrap{justify-content:space-between;color:#7e8fa7;font-size:13px;padding:2
 }
 @container (max-width:900px){
   .wrap{width:93%}
-  .links a:first-child{display:none}
   .quick svg{display:none}
   .quick button{justify-content:center}
   .search{width:85vw}
@@ -127,9 +123,10 @@ footer.wrap{justify-content:space-between;color:#7e8fa7;font-size:13px;padding:2
   .place{margin:0 0 0 13px}
   .place .row{padding:4px 6px;gap:3px;font-size:13px}
   .place .row svg:first-child{display:none}
-  .links,.mast nav{display:none}
+  .mast nav{display:none}
   .mobile-only{display:flex}
   .menu{margin-left:auto}
+  .bar .auth-entry + .menu{margin-left:10px}
   .mast .expanded{display:flex;position:absolute;top:100%;left:0;width:100%;height:auto;flex-direction:column;padding:10px 16px 14px;gap:0;background:white;box-shadow:0 12px 20px #12357514;border-radius:0 0 18px 18px}
   .expanded button,.expanded a{width:100%;padding:12px;height:auto;text-align:left;border-top:1px solid #f2f5fa}
   .expanded button.current:after{display:none}
@@ -182,4 +179,10 @@ footer.wrap{justify-content:space-between;color:#7e8fa7;font-size:13px;padding:2
   .tabs{gap:12px}
   .search .input{padding:0 6px}
   .input input{font-size:13px}
+}
+.mast nav .training{font-size:16px;white-space:nowrap}
+.mast nav .training:hover{color:var(--blue)}
+@container (min-width:761px) and (max-width:1120px){
+  .mast nav{gap:14px;white-space:nowrap}
+  .mast .place{margin:0 12px}
 }

@@ -1,4 +1,19 @@
 <script setup lang="ts">
+import { CircleUserRound } from '@lucide/vue'
+defineProps<{ profile?: boolean }>()
+const emit = defineEmits(['changed', 'dismiss'])
+const pending = ref(false)
+function requireLogin() {
+  pending.value = true
+  user.value = null
+  dialog.value?.showModal()
+}
+defineExpose({ requireLogin })
+function closed() {
+  reset()
+  if (pending.value && !user.value) emit('dismiss')
+  pending.value = false
+}
 type User = { name: string | null; suffix: string }
 const dialog = ref<HTMLDialogElement>()
 const user = ref<User | null>(null)
@@ -27,7 +42,8 @@ async function submit(action: 'setup' | 'login' | 'logout') {
     })
     user.value = result.user
     reset()
-    if (!user.value || user.value.name) dialog.value?.close()
+    if (pending.value || !user.value || user.value.name) dialog.value?.close()
+    emit('changed')
   } catch (e: any) {
     error.value = e.data?.message || '登录服务暂不可用，请稍后再试'
   } finally { busy.value = false }
@@ -35,9 +51,12 @@ async function submit(action: 'setup' | 'login' | 'logout') {
 </script>
 
 <template>
-  <button class="auth-entry" @click="dialog?.showModal()">{{ user ? '我的' : '登录' }}</button>
+  <button class="auth-entry" :class="{ profile }" @click="dialog?.showModal()">
+    <CircleUserRound v-if="profile" :size="21" aria-hidden="true" />
+    <span>{{ user ? (profile ? user.name || '****' + user.suffix : '我的') : '登录' }}</span>
+  </button>
   <Teleport to="body">
-    <dialog ref="dialog" aria-labelledby="auth-title" @close="reset">
+    <dialog ref="dialog" aria-labelledby="auth-title" @close="closed">
       <button class="close" aria-label="关闭" @click="dialog?.close()">×</button>
       <h2 id="auth-title">{{ user ? user.name || '登录成功' : '登录掌招福建' }}</h2>
       <p v-if="user">测试账号 · 手机尾号 {{ user.suffix }}</p>
@@ -82,4 +101,13 @@ input,.primary{box-sizing:border-box;width:100%;padding:12px;border:1px solid #d
 .primary{background:#225ffa;color:white;margin-top:22px}
 .logout{display:block;margin:18px auto 0}
 [role=alert]{color:#ba3030}
+button.auth-entry.profile{display:flex;align-items:center;gap:7px;min-width:0;margin-left:auto;padding:8px 14px;border-radius:24px;background:#eef4ff;color:#225ffa;font-size:14px}
+button.auth-entry.profile:hover{background:#dfebff}
+.profile svg{flex:none}
+.profile span{overflow:hidden;text-overflow:ellipsis;max-width:15ch}
+@container (max-width:760px){
+  button.auth-entry.profile{padding:6px 8px;gap:4px}
+  .profile span{max-width:9ch}
+}
+@container (max-width:400px){.profile svg{display:none}}
 </style>

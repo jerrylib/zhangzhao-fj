@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const devLogin = import.meta.dev
-import { ArrowRight, BriefcaseBusiness, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, MapPin, Menu, RotateCw, Search, SlidersHorizontal, Smartphone, X } from '@lucide/vue'
+import { ArrowRight, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, MapPin, Menu, RotateCw, Search, SlidersHorizontal, X } from '@lucide/vue'
 import { salary, workLabels as labels, type WorkType } from '~/utils/recruitment'
 
 type Place = {id: string; name: string}
@@ -91,13 +91,10 @@ onUnmounted(() => {
           <button :class="{current:tab==='companies'}" @click="selectTab('companies')">找企业</button>
           <button :class="{current:filters.type==='part_time' && tab!=='companies'}" @click="chooseType('part_time')">兼职</button>
           <button :class="{current:filters.type==='intern' && tab!=='companies'}" @click="chooseType('intern')">实习</button>
+          <NuxtLink v-if="devLogin" class="training" :to="onWap ? '/wap/training' : '/training'">培训报名</NuxtLink>
           <a class="mobile-only" href="/company">企业招聘中心</a>
         </nav>
-        <DemoLogin v-if="devLogin" />
-        <div class="links">
-          <a class="row" :href="onWap ? '/' : '/wap'"><Smartphone :size="17"/>{{ onWap ? '电脑版' : '手机版' }}</a>
-          <a href="/company" class="employer row"><BriefcaseBusiness :size="17"/>我要招聘</a>
-        </div>
+        <DemoLogin v-if="devLogin" profile />
         <button data-picker class="menu mobile-only" aria-label="导航菜单" :aria-expanded="open==='nav'" @click="toggle('nav')"><X v-if="open==='nav'"/><Menu v-else/></button>
       </div>
     </header>
