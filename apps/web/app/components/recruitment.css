@@ -1,7 +1,7 @@
 *{box-sizing:border-box}
 .viewport{container-type:inline-size}
 .handset{max-width:480px;margin:auto;box-shadow:0 0 55px #1a4e9f14}
-.portal{--blue:#225ffa;--ink:#122849;--muted:#71839d;min-height:100vh;background:#f5f8fd;color:var(--ink);font:15px/1.5 "Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.portal{padding-bottom:32px;--blue:#225ffa;--ink:#122849;--muted:#71839d;min-height:100vh;background:#f5f8fd;color:var(--ink);font:15px/1.5 "Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 .portal button,.portal input,.portal select{font:inherit;color:inherit}
 .portal button,.portal a{cursor:pointer;text-decoration:none;color:inherit;transition:color .2s,background .2s,transform .2s}
 .portal button{background:none;border:0;padding:0}
@@ -10,7 +10,7 @@
 .portal p,.portal h1,.portal h2{margin:0}
 .portal svg{flex:none}
 .wrap{width:min(1160px,90%);margin:auto}
-.row,.bar,.brand,nav,.tools,.tabs,.quick button,.blank,footer,footer a,.chips button,.cardtop,.tags{display:flex;align-items:center}
+.row,.bar,.brand,nav,.tools,.tabs,.quick button,.blank,.chips button,.cardtop,.tags{display:flex;align-items:center}
 .row{gap:7px}
 .mast{position:relative;background:white;z-index:10}
 .bar{height:76px}
@@ -21,18 +21,18 @@
 .place .row{padding:5px 10px;background:#f0f6ff;color:var(--blue);font-size:14px;border-radius:8px;gap:4px}
 nav{gap:clamp(23px,3vw,46px);height:100%}
 nav button{height:100%;position:relative;font-size:16px!important}
-nav button.current,nav button:hover,footer a:hover,.tabs button:hover{color:var(--blue)}
+nav button.current,nav button:hover,.tabs button:hover{color:var(--blue)}
 nav button.current{font-weight:bold}
 nav button.current:after,.tabs .selected:after{position:absolute;content:"";bottom:0;left:50%;width:24px;height:3px;background:var(--blue);transform:translateX(-50%);border-radius:8px}
 .search .submit{background:linear-gradient(110deg,#327aff,#1754f5);color:white;font-weight:600}
 .search .submit:hover{background:#174de2}
 .mobile-only{display:none}
-.hero{height:360px;background:radial-gradient(ellipse at 50% 48%,#ffffffc4 0,transparent 65%),linear-gradient(180deg,#deedff 0,#eef7ff 52%,#f4faff 77%,#d9ecff 78%,#f5f8fd 100%);text-align:center;position:relative;isolation:isolate}
-.scene{position:absolute;inset:0;z-index:-1;overflow:hidden}
+.hero{height:360px;background:radial-gradient(ellipse at 50% 48%,#ffffffc4 0,transparent 65%),linear-gradient(180deg,#deedff 0,#eef7ff 52%,#f4faff 77%,#d9ecff 78%,#f5f8fd 100%);text-align:center;position:relative}
+.scene{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .scene img{position:absolute;height:100%;width:min(50%,600px);object-fit:fill;bottom:0;mask-image:linear-gradient(#000 76%,#000b 84%,transparent)}
 .scene .west{left:0;object-position:left bottom}
 .scene .east{right:0;object-position:right bottom}
-.center{padding-top:61px}
+.center{position:relative;padding-top:61px}
 .hero h1{font-size:clamp(40px,3.5vw,54px);line-height:1.32;letter-spacing:1.2px;font-weight:900;color:#10284d;text-shadow:0 .02em}
 .hero h1 span{color:var(--blue);margin-left:.12em;position:relative;display:inline-block}
 .hero h1 svg{position:absolute;width:102%;bottom:-7px;left:0}
@@ -79,7 +79,7 @@ nav button.current:after,.tabs .selected:after{position:absolute;content:"";bott
 .blank .retry{margin-top:10px;color:var(--blue);padding:7px 14px;border-radius:9px;background:#f0f6ff}
 .spin{animation:turn 1.2s linear infinite}
 @keyframes turn{to{transform:rotate(360deg)}}
-footer.wrap{justify-content:space-between;color:#7e8fa7;font-size:13px;padding:26px 0}
+
 .chips{padding-top:20px;flex-wrap:wrap}
 .chips button{border-radius:8px;background:#f0f6ff;color:var(--blue);padding:6px 12px;gap:8px;font-size:14px;overflow-wrap:anywhere}
 .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:24px 0 12px}
@@ -164,7 +164,7 @@ footer.wrap{justify-content:space-between;color:#7e8fa7;font-size:13px;padding:2
   .blank strong{font-size:15px}
   .blank p{font-size:13px}
   .blank img{width:132px}
-  footer.wrap{font-size:12px;padding:20px 2px}
+
   .cards{grid-template-columns:minmax(0,1fr);gap:0;padding:0}
   .cards .listing{padding:20px 0;border:0;border-bottom:1px solid #eef2f8;border-radius:0}
   .cardfoot{border:0;padding:0}

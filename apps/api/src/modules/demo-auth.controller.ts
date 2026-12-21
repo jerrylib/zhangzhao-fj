@@ -1,4 +1,5 @@
-import { ConflictException, ForbiddenException, Header } from '@nestjs/common'
+import { visibleFrom } from './discovery/discovery.controller'
+import { NotFoundException, Param, ParseUUIDPipe, ConflictException, ForbiddenException, Header } from '@nestjs/common'
 import { AdminStore } from './admin/admin.store'
 import { BadRequestException, Body, Controller, Get, Post, Req, Res, UnauthorizedException } from '@nestjs/common'
 import { createHash, randomBytes } from 'node:crypto'
@@ -9,6 +10,14 @@ import type { Request, Response } from 'express'
 import { z } from 'zod'
 import { hashPassword, verify } from './admin/admin.store'
 
+const qr = z.string().max(43000).regex(/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/).or(z.literal(''))
+const channels = z.object({
+  name: z.string().trim().max(30),
+  phone: z.string().trim().regex(/^(?:1[3-9]\d{9})?$/),
+  qq: z.string().trim().regex(/^(?:[1-9]\d{4,11})?$/),
+  wechat: qr,
+  workWechat: qr,
+})
 const login = z.discriminatedUnion('mode', [
   z.object({ mode: z.literal('phone'), account: z.string().regex(/^1[3-9]\d{9}$/), secret: z.literal('9527') }),
   z.object({ mode: z.literal('password'), account: z.string().trim().toLowerCase().max(32), secret: z.string().min(8).max(128) }),
@@ -36,6 +45,9 @@ export class DemoAuthController {
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS users(phone TEXT PRIMARY KEY, name TEXT UNIQUE, hash TEXT);
       CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, phone TEXT REFERENCES users(phone), expires INTEGER);
+      CREATE TABLE IF NOT EXISTS job_contacts(
+        job TEXT PRIMARY KEY, company TEXT NOT NULL, payload TEXT NOT NULL
+      );
       CREATE TABLE IF NOT EXISTS courses(
         id INTEGER PRIMARY KEY, title TEXT NOT NULL, fee INTEGER NOT NULL CHECK(fee>=0),
         location TEXT NOT NULL, schedule TEXT NOT NULL, summary TEXT NOT NULL
@@ -58,6 +70,57 @@ export class DemoAuthController {
   private current(req: Request) {
     return this.db.prepare('SELECT users.phone,name FROM users JOIN sessions USING(phone) WHERE id=? AND expires>?')
       .get(session(req), Date.now())
+  }
+
+  private contact(job: string, company: string): z.infer<typeof channels> {
+    const row = this.db.prepare('SELECT payload FROM job_contacts WHERE job=? AND company=?').get(job, company)
+    return row ? JSON.parse(String(row.payload)) : { name: '', phone: '', qq: '', wechat: '', workWechat: '' }
+  }
+
+  private async managedJob(req: Request, id: string) {
+    return this.admins.transaction(async db => {
+      const admin = await this.admins.current(db, req)
+      if (admin.permissions.jobs !== 'manage') throw new ForbiddenException()
+      const { rows } = await db.query('SELECT id,company_id FROM "zz-job" WHERE id=$1', [id])
+      if (!rows.length) throw new NotFoundException()
+      return rows[0]
+    })
+  }
+
+  @Get('admin/job-contacts/:id')
+  @Header('Cache-Control', 'private, no-store')
+  async editContact(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string) {
+    const job = await this.managedJob(req, id)
+    return this.contact(job.id, job.company_id)
+  }
+
+  @Post('admin/job-contacts/:id')
+  async saveContact(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    if (req.headers['x-zz-admin'] !== '1') throw new ForbiddenException()
+    const job = await this.managedJob(req, id)
+    const input = channels.safeParse(body)
+    if (!input.success) throw new BadRequestException('请检查发布者、手机号、QQ 或二维码格式')
+    this.db.prepare('INSERT OR REPLACE INTO job_contacts VALUES(?,?,?)')
+      .run(job.id, job.company_id, JSON.stringify(input.data))
+    return { success: true }
+  }
+
+  @Get('auth/jobs/:id/publisher')
+  @Header('Cache-Control', 'private, no-store')
+  async publisher(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string) {
+    const job = await this.admins.transaction(async db => {
+      const { rows } = await db.query(`
+        SELECT j.id,j.company_id,j.address,
+          (SELECT last_login_at FROM "zz-user" WHERE id=j.publisher_id AND state='active') AS last_login
+        ${visibleFrom} AND j.id=$1`, [id])
+      if (!rows.length) throw new NotFoundException()
+      return rows[0]
+    })
+    const { name, ...details } = this.contact(job.id, job.company_id)
+    return {
+      name: name || '招聘负责人', lastLogin: job.last_login,
+      contact: this.current(req) ? { ...details, address: job.address } : null,
+    }
   }
 
   @Get('auth/training')

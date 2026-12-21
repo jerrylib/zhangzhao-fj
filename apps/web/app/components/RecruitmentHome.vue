@@ -185,8 +185,8 @@ onUnmounted(() => {
         </section>
       </div>
     </main>
-    <footer class="wrap"><span>掌招福建 · {{ city }}站</span><a href="/company">企业招聘中心 <ChevronRight :size="14"/></a></footer>
   </div>
+  <SiteFooter :city="city" />
   </div>
 </template>
 

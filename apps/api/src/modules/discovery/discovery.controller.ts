@@ -31,6 +31,14 @@ function id(value: unknown) {
 }
 
 // Lists and direct links share the same public visibility rules.
+export const visibleFrom = `    FROM "zz-job" j
+    JOIN "zz-city" city ON city.id = j.city_id AND city.enabled
+    JOIN "zz-company" c ON c.id = j.company_id AND c.state = 'verified'
+    JOIN "zz-job-category" k ON k.id = j.category_id AND k.enabled
+    LEFT JOIN "zz-area" a ON a.id = j.area_id
+    WHERE j.state = 'published' AND j.published_at <= now()
+      AND (j.expires_at IS NULL OR j.expires_at > now())`
+
 const visibleJobs = `
     SELECT j.id, j.title, j.description, j.work_type, j.salary_unit, j.salary_min, j.salary_max,
            j.experience_months, j.education, j.published_at, j.refreshed_at,
@@ -38,13 +46,7 @@ const visibleJobs = `
            c.id AS company_id, c.name AS company, c.industry, c.size_band, c.intro, a.name AS area,
            EXISTS (SELECT 1 FROM "zz-job-pin" p WHERE p.job_id = j.id
              AND p.cancelled_at IS NULL AND p.starts_at <= now() AND p.ends_at > now()) AS pinned
-    FROM "zz-job" j
-    JOIN "zz-city" city ON city.id = j.city_id AND city.enabled
-    JOIN "zz-company" c ON c.id = j.company_id AND c.state = 'verified'
-    JOIN "zz-job-category" k ON k.id = j.category_id AND k.enabled
-    LEFT JOIN "zz-area" a ON a.id = j.area_id
-    WHERE j.state = 'published' AND j.published_at <= now()
-      AND (j.expires_at IS NULL OR j.expires_at > now())`
+    ${visibleFrom}`
 
 const source = `
   WITH visible AS (

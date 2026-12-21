@@ -1,5 +1,12 @@
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
+  runtimeConfig: {
+    public: {
+      icpNumber: '',
+      fujianTalentUrl: '',
+      fushangJobsUrl: 'https://jy.fjbu.edu.cn/career/index',
+    },
+  },
   devtools: { enabled: false },
   vite: {
     server: { fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.secrets/**', '**/backups/**'] } },
