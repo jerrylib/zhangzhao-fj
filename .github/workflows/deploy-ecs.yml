@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  packages: write
 
 concurrency:
   group: zhangzhao-fj-production
@@ -19,10 +20,27 @@ jobs:
     timeout-minutes: 120
     env:
       RELEASE_TAG: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+      IMAGE_REPOSITORY: ${{ vars.IMAGE_REPOSITORY }}
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: Sign in to GitHub Container Registry
+        if: vars.IMAGE_REPOSITORY == ''
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          echo "IMAGE_REPOSITORY=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Sign in to custom registry
+        if: vars.IMAGE_REPOSITORY != ''
+        env:
+          REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+        run: |
+          registry=${IMAGE_REPOSITORY%%/*}
+          [[ $registry =~ ^[a-z0-9][a-z0-9.-]+(:[0-9]+)?$ && $IMAGE_REPOSITORY == */* ]]
+          printf '%s' "${REGISTRY_PASSWORD:?Missing REGISTRY_PASSWORD}" | docker login "$registry" -u "${REGISTRY_USERNAME:?Missing REGISTRY_USERNAME}" --password-stdin
       - name: Build Linux images
         run: |
           docker compose -f docker-compose.yml -f docker-compose.prod.yml config --quiet
