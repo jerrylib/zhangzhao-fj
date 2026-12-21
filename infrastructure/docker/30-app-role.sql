@@ -1,4 +1,4 @@
--- Only the schema readiness query is needed by the current API.
+-- Base login and city access. Public recruitment reads are granted in 31-discovery.sql.
 BEGIN;
 DO $$
 BEGIN

@@ -16,14 +16,11 @@ useHead({ title: () => props.title + ' · 福州站开发预览' })
   </main>
 </template>
 
-<style>
-body {
-  margin: 0;
+<style scoped>
+main {
   font-family: system-ui, sans-serif;
   background: #f4f8f8;
   color: #173337;
-}
-main {
   max-width: 44rem;
   margin: 15vh auto;
   padding: 0 1.5rem;

@@ -2,6 +2,24 @@
 
 本地基础地址为 `http://127.0.0.1:3001/api/v1`。
 
+## 招聘首页查询
+
+`GET /api/v1/discovery` 供官网与 WAP 使用，无需登录。开发环境通过前端相对路径访问，Docker 生产构建使用 Compose 的 API 服务名。
+
+| 参数 | 说明 |
+| --- | --- |
+| city | 已开通城市的 slug，默认 fuzhou |
+| mode | jobs 查询职位，companies 汇总匹配职位的企业 |
+| sort | recommended 按有效置顶和刷新时间排序，企业按匹配职位数排序。latest 按发布时间排序 |
+| q | 公司或职位名称中包含的关键词，最多 100 个字符 |
+| type | full_time、part_time、intern 或 temporary |
+| area、category | 区域或职位类别 UUID，区域含下级街道，类别按所选 ID 精确匹配 |
+| page | 页码从 1 开始，每页最多 12 条，hasMore 表示能否继续翻页 |
+
+响应包含 site、cities、areas、categories、workTypes、mode、page、hasMore 和 items。只展示已认证企业、启用分类、已发布且未过期的岗位。金额按分返回。查询无记录时返回空数组，参数无效返回 400，城市未开通返回 404，数据服务不可用返回 503。
+
+新卷自动执行 [31-discovery.sql](../../infrastructure/docker/31-discovery.sql)。已有数据库升级时需单独执行此授权脚本，本机已应用。该脚本仅增加公开查询的列级 SELECT 权限。
+
 ## 健康检查
 
 `GET /health` 无需登录。正常响应为 HTTP 200。
