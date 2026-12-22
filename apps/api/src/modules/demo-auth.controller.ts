@@ -10,6 +10,14 @@ import type { Request, Response } from 'express'
 import { z } from 'zod'
 import { hashPassword, verify } from './admin/admin.store'
 
+const courseFields = z.object({
+  title: z.string().trim().min(1).max(80),
+  fee: z.number().int().min(0).max(999999),
+  location: z.string().trim().min(1).max(150),
+  schedule: z.string().trim().min(1).max(150),
+  summary: z.string().trim().min(1).max(1000),
+})
+const courseId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
 const qr = z.string().max(43000).regex(/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/).or(z.literal(''))
 const channels = z.object({
   name: z.string().trim().max(30),
@@ -57,11 +65,18 @@ export class DemoAuthController {
         name TEXT NOT NULL, contact TEXT NOT NULL, created INTEGER NOT NULL,
         PRIMARY KEY(course,owner)
       );
+      CREATE TABLE IF NOT EXISTS course_ids(id INTEGER PRIMARY KEY AUTOINCREMENT);
+    `)
+    // Keep issued IDs after deletion so stale enrollment forms cannot target a new class.
+    if (!this.db.prepare('SELECT 1 FROM course_ids LIMIT 1').get()) this.db.exec(`
+      BEGIN;
       INSERT OR IGNORE INTO courses VALUES
         (1,'办公软件实务',0,'福州 · 鼓楼区','周六上午 · 4 课时','练习表格统计、文档排版与数据图表制作。'),
         (2,'短视频拍摄与剪辑',399,'福州 · 台江区','周日下午 · 8 课时','从分镜设计到手机剪辑，完成一条短视频作品。'),
         (3,'养老护理基础',0,'福州 · 晋安区','周三下午 · 6 课时','学习日常照护、辅助移位与居家安全知识。'),
         (4,'咖啡制作入门',680,'福州 · 仓山区','周六下午 · 12 课时','练习意式浓缩萃取、奶泡打发和基础拉花。');
+      INSERT INTO course_ids SELECT id FROM courses;
+      COMMIT;
     `)
   }
 
@@ -155,16 +170,54 @@ export class DemoAuthController {
     return { success: true }
   }
 
+  private async requireTrainingAdmin(req: Request) {
+    if (req.method !== 'GET' && req.headers['x-zz-admin'] !== '1') throw new ForbiddenException()
+    const admin = await this.admins.transaction(db => this.admins.current(db, req))
+    if (!admin.root) throw new ForbiddenException()
+  }
+
+  @Post('admin/training/save')
+  async saveCourse(@Req() req: Request, @Body() body: unknown) {
+    await this.requireTrainingAdmin(req)
+    const input = courseFields.extend({ id: courseId.optional() }).strict().safeParse(body)
+    if (!input.success) throw new BadRequestException('请填写完整开班信息，费用须为 0 至 999999 的整数')
+    const { id, title, fee, location, schedule, summary } = input.data
+    if (id === undefined) {
+      const next = Number(this.db.prepare('INSERT INTO course_ids DEFAULT VALUES').run().lastInsertRowid)
+      this.db.prepare('INSERT INTO courses(id,title,fee,location,schedule,summary) VALUES(?,?,?,?,?,?)')
+        .run(next, title, fee, location, schedule, summary)
+      return { id: next }
+    }
+    const result = this.db.prepare('UPDATE courses SET title=?,fee=?,location=?,schedule=?,summary=? WHERE id=?')
+      .run(title, fee, location, schedule, summary, id)
+    if (!result.changes) throw new NotFoundException('培训班不存在')
+    return { id }
+  }
+
+  @Post('admin/training/delete')
+  async deleteCourse(@Req() req: Request, @Body() body: unknown) {
+    await this.requireTrainingAdmin(req)
+    const input = z.object({ id: courseId }).safeParse(body)
+    if (!input.success) throw new BadRequestException('培训班编号无效')
+    const { id } = input.data
+    const result = this.db.prepare('DELETE FROM courses WHERE id=? AND NOT EXISTS (SELECT 1 FROM enrollments WHERE course=?)').run(id, id)
+    if (!result.changes) {
+      if (this.db.prepare('SELECT 1 FROM courses WHERE id=?').get(id))
+        throw new ConflictException('已有学员报名，无法删除培训班')
+      throw new NotFoundException('培训班不存在')
+    }
+    return { success: true }
+  }
+
   @Get('admin/training')
   @Header('Cache-Control', 'private, no-store')
   async roster(@Req() req: Request) {
-    const admin = await this.admins.transaction(db => this.admins.current(db, req))
-    if (!admin.root) throw new ForbiddenException()
+    await this.requireTrainingAdmin(req)
     const rows = this.db.prepare(`
       SELECT e.name, e.contact, e.created, u.name AS account, substr(e.owner,-4) AS suffix
       FROM enrollments e JOIN users u ON u.phone=e.owner WHERE course=? ORDER BY created DESC
     `)
-    return this.db.prepare('SELECT id,title,fee FROM courses ORDER BY id').all()
+    return this.db.prepare('SELECT * FROM courses ORDER BY id').all()
       .map(course => ({ ...course, people: rows.all(course.id!) }))
   }
 

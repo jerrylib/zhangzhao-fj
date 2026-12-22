@@ -137,4 +137,6 @@ dc up -d --no-build --pull never --no-deps --force-recreate --wait api
 - 自动部署打开后，正常合并到 master 即可。要暂停，请将 ECS_AUTO_DEPLOY 改为 `false`。
 - 每个版本位于 `~/zhangzhao-fj-deploy/releases/<提交号>-<运行号>-<重试号>`。current 指向健康版本，previous 指向上个版本。若应用启动或接口检查失败，脚本尝试恢复上个版本的应用镜像，任务仍显示失败以便排查。第一次发布没有可回退版本。更新时可能短暂中断。
 - 已有成功版本时，可在服务器执行 `bash ~/zhangzhao-fj-deploy/previous/infrastructure/deploy/activate.sh` 手动切回。请保留回退需要的镜像和配置。数据库绑定的初始脚本可能仍来自最早版本，清理磁盘前先核对容器挂载。
-- PostgreSQL 继续使用外部卷 `zhangzhao-fj-pg16-data`。应用发布不会删除或自动迁移现有数据库。若涉及新表或字段，先做好[数据库备份](README.md)，按发布计划应用兼容旧版的增量 SQL，再发布新应用。回滚不会撤销 SQL。数据库备份、磁盘清理和自动迁移需单独安排。
+- PostgreSQL 继续使用外部卷 `zhangzhao-fj-pg16-data`。ECS 每次激活版本时先检查 003 基线，再用 pg_dump 备份当前数据库并用 pg_restore 读取校验。备份在 releases 同级的 backups 目录，文件名含发布版本。备份或迁移失败会中止发布，旧应用继续运行。请监控磁盘、定期转存异地并清理过期备份。备份不包含集群角色、密钥和应用配置。
+- 在 [migrations](../../apps/api/prisma/migrations) 中追加三位编号、小写英文数字和下划线组成的 SQL 文件，例如 `004_add_job_index.sql`。空卷初始化后和已有库都会按编号执行。系统通过 `public.zz_schema_migrations` 记录文件名、SHA-256 和执行时间。禁止修改、移除或插入早于已发布版本的脚本。只修改 Prisma 模型不会升级数据库。
+- 只提交经过审核、以分号结束的事务内 SQL，按需授予应用角色权限。禁止事务控制、psql 命令和 CREATE INDEX CONCURRENTLY。本批 SQL 与版本记录一起提交，锁等待上限 10 秒。先加字段，待旧版停用后再另行删除。应用健康检查失败只回退镜像，保留已提交的迁移。需要恢复时先暂停写入，在具备原角色和扩展的独立空库用 pg_restore -e 验证备份，核对备份后新增的数据再决定切换。

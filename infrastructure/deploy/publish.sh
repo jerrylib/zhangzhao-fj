@@ -52,6 +52,7 @@ fi
 send_images "${images[@]}"
 echo "Uploading release configuration"
 tar -czf - --transform='s,^config/,defaults/,' config/api.env config/db.env config/admin/default.conf config/nginx/default.conf docker-compose.yml docker-compose.prod.yml infrastructure/deploy/activate.sh \
+  infrastructure/deploy/migrate.sh apps/api/prisma/migrations \
   infrastructure/docker/prepare.mjs infrastructure/docker/30-app-role.sql infrastructure/docker/31-discovery.sql \
   apps/api/prisma/001_init.sql apps/api/prisma/002_fuzhou.sql apps/api/prisma/003_admin.sql \
   | remote "cd \"\$HOME/$target\" && tar -xzf -"
