@@ -65,7 +65,7 @@ export interface Me {
   permissions: Partial<Record<Page, 'read' | 'manage'>>
 }
 export const me = ref<Me>()
-export const allowed = computed(() => keys.filter((k) => k === 'training' ? import.meta.env.DEV && me.value?.root : me.value?.permissions[k]))
+export const allowed = computed(() => keys.filter((k) => k === 'training' ? me.value?.root : me.value?.permissions[k]))
 export const canWrite = (k: Page) => me.value?.permissions[k] === 'manage'
 export const stamp = (value: string) =>
   value

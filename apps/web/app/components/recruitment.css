@@ -20,10 +20,10 @@
 .place{margin:0 52px 0 22px}
 .place .row{padding:5px 10px;background:#f0f6ff;color:var(--blue);font-size:14px;border-radius:8px;gap:4px}
 nav{gap:clamp(23px,3vw,46px);height:100%}
-nav button{height:100%;position:relative;font-size:16px!important}
-nav button.current,nav button:hover,.tabs button:hover{color:var(--blue)}
-nav button.current{font-weight:bold}
-nav button.current:after,.tabs .selected:after{position:absolute;content:"";bottom:0;left:50%;width:24px;height:3px;background:var(--blue);transform:translateX(-50%);border-radius:8px}
+nav .nav-link{display:flex;align-items:center;height:100%;position:relative;font-size:16px!important}
+nav .nav-link.current,nav .nav-link:hover,.tabs button:hover{color:var(--blue)}
+nav .nav-link.current{font-weight:bold}
+nav .nav-link.current:after,.tabs .selected:after{position:absolute;content:"";bottom:0;left:50%;width:24px;height:3px;background:var(--blue);transform:translateX(-50%);border-radius:8px}
 .search .submit{background:linear-gradient(110deg,#327aff,#1754f5);color:white;font-weight:600}
 .search .submit:hover{background:#174de2}
 .mobile-only{display:none}
@@ -112,7 +112,7 @@ nav button.current:after,.tabs .selected:after{position:absolute;content:"";bott
   .search{width:85vw}
   .search .area,.search .scope{padding:0 16px}
   nav{gap:18px}
-  nav button{font-size:15px!important}
+  nav .nav-link{font-size:15px!important}
   .place{margin-right:18px}
 }
 @container (max-width:760px){
@@ -128,8 +128,8 @@ nav button.current:after,.tabs .selected:after{position:absolute;content:"";bott
   .menu{margin-left:auto}
   .bar .auth-entry + .menu{margin-left:10px}
   .mast .expanded{display:flex;position:absolute;top:100%;left:0;width:100%;height:auto;flex-direction:column;padding:10px 16px 14px;gap:0;background:white;box-shadow:0 12px 20px #12357514;border-radius:0 0 18px 18px}
-  .expanded button,.expanded a{width:100%;padding:12px;height:auto;text-align:left;border-top:1px solid #f2f5fa}
-  .expanded button.current:after{display:none}
+  .expanded button,.expanded a,.expanded .nav-link{width:100%;padding:12px;height:auto;text-align:left;border-top:1px solid #f2f5fa}
+  .expanded .nav-link.current:after{display:none}
   .hero{height:277px;background:linear-gradient(#deedff,#f4faff 65%,#dfedff 90%,#f5f8fd)}
   .scene img{width:68%;height:auto;bottom:24px;max-width:380px;mask-image:linear-gradient(#000 78%,transparent)}
   .scene .west{left:-3%}

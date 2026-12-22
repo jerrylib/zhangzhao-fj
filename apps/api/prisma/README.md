@@ -6,6 +6,8 @@
 | --- | --- |
 | [001_init.sql](./001_init.sql) | 空库一次性执行。事务内创建 PostGIS 扩展、37 张业务表、约束、索引、中文注释及触发器。 |
 | [002_fuzhou.sql](./002_fuzhou.sql) | 初始化福州站，按区划代码去重，可重复执行。 |
+| [003_admin.sql](./003_admin.sql) | 初始化运营后台、权限和会话。 |
+| [004_members_training.sql](./migrations/004_members_training.sql) | 网站会员、职位联系方式、课程及报名。通过开发或发布命令增量应用。 |
 | [schema.prisma](./schema.prisma) | Prisma 数据模型，尚未生成客户端或接入 API。 |
 | [smoke.sql](./smoke.sql) | 在测试库中检查附近职位、薪资、投递、支付和授权扣费，成功后回滚测试数据。 |
 

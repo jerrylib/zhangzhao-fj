@@ -52,6 +52,7 @@ model Area {
 
 /// 统一用户账号
 model User {
+  member               Member?
   id                   String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   nickname             String             @db.VarChar(80)
   avatarKey            String?            @map("avatar_key") @db.VarChar(400)
@@ -146,6 +147,7 @@ model AuditLog {
 
 /// 企业主体
 model Company {
+  jobContacts       JobContact[]
   postedJobs         Job[]
   id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name              String          @db.VarChar(160)
@@ -235,6 +237,7 @@ model JobCategory {
 
 /// 招聘职位
 model Job {
+  contact          JobContact?
   id               String                                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   companyId        String                                @map("company_id") @db.Uuid
   publisherId      String?                               @map("publisher_id") @db.Uuid
@@ -790,4 +793,74 @@ model AdminSession {
   @@index([staffId])
   @@index([expiresAt])
   @@map("zz-admin-session")
+}
+
+/// 手机尾号不能证明号码归属，不能写入已验证身份。
+model Member {
+  userId        String          @id @map("user_id") @db.Uuid
+  login         String?         @unique @db.VarChar(20)
+  phoneKey      String?         @unique @map("phone_key") @db.Char(64)
+  deviceDigest  String?         @map("device_digest") @db.Char(64)
+  deviceExpires DateTime?       @map("device_expires") @db.Timestamptz(6)
+  phoneSuffix   String?         @map("phone_suffix") @db.VarChar(4)
+  user          User            @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sessions      MemberSession[]
+  enrollments   Enrollment[]
+
+  @@map("zz-member")
+}
+
+model MemberSession {
+  digest    String   @id @db.Char(64)
+  userId    String   @map("user_id") @db.Uuid
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  member    Member   @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("zz-member-session")
+}
+
+model LoginLimit {
+  bucket    String   @id @db.Char(64)
+  attempts  Int
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+
+  @@index([expiresAt])
+  @@map("zz-login-limit")
+}
+
+model JobContact {
+  jobId     String   @id @map("job_id") @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  payload   Json
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("zz-job-contact")
+}
+
+model Course {
+  id          Int          @id @default(autoincrement())
+  title       String       @db.VarChar(80)
+  fee         Int
+  location    String       @db.VarChar(150)
+  schedule    String       @db.VarChar(150)
+  summary     String       @db.VarChar(1000)
+  enrollments Enrollment[]
+
+  @@map("zz-course")
+}
+
+model Enrollment {
+  courseId  Int      @map("course_id")
+  userId    String   @map("user_id") @db.Uuid
+  name      String   @db.VarChar(40)
+  contact   String   @db.VarChar(11)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  member    Member   @relation(fields: [userId], references: [userId], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([courseId, userId])
+  @@map("zz-enrollment")
 }
