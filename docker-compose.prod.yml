@@ -15,12 +15,16 @@ services:
       timeout: 4s
       retries: 5
   web:
+    ports: !override
+      - "0.0.0.0:3000:3000"
     image: zhangzhao-fj-web:${RELEASE_TAG:?Release tag required}
   api:
+    ports: !override
+      - "0.0.0.0:3001:3001"
     image: zhangzhao-fj-api:${RELEASE_TAG:?Release tag required}
     environment:
       ADMIN_SECURE_COOKIE: "true"
   admin:
     image: zhangzhao-fj-admin:${RELEASE_TAG:?Release tag required}
     ports: !override
-      - "127.0.0.1:5173:5173"
+      - "0.0.0.0:5173:5173"
