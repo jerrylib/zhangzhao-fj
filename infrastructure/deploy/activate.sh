@@ -81,6 +81,9 @@ compose "$release" exec -T db sh -c 'exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGR
 SELECT 1 FROM "zz-admin-session", "zz-role", "zz-staff-role", "zz-city" LIMIT 0;
 SQL
 
+source infrastructure/deploy/migrate.sh
+upgrade_database
+
 start_apps() {
   local dir=$1
   compose "$dir" up -d --pull never --no-build --no-deps --wait --wait-timeout 150 api web admin || return 1
@@ -96,7 +99,7 @@ start_apps() {
 if ! start_apps "$release"; then
   echo 'Application verification failed.' >&2
   if [[ -f "$previous/docker-compose.prod.yml" && "$previous" != "$release" ]]; then
-    echo 'Restoring previous application images. Database unchanged.'
+    echo 'Restoring previous application images. Committed migrations remain applied.'
     start_apps "$previous" || echo 'Rollback needs operator attention.' >&2
   fi
   exit 1

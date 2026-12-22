@@ -23,4 +23,4 @@ psql -X -v ON_ERROR_STOP=1 -d zhangzhao_test -f apps/api/prisma/001_init.sql -f 
 
 当前使用独立 SQL 文件管理基线，无需启动 NestJS。Prisma 7.10.1 已验证模型语法。PostGIS 字段在模型中用 Unsupported 表达，附近查询需要参数化的空间 SQL。部分唯一索引、CHECK 和触发器在 SQL 中单独定义，不能仅依赖 Prisma db push 重建。
 
-后续结构变更新增顺序编号 SQL，同步更新模型、字典和测试。若未来改用 Prisma Migrate，需先处理基线及工具自己的迁移记录表。
+后续结构变更在 migrations/ 下从 004 开始追加顺序编号 SQL，遵循 [ECS 自动迁移规则](../../../docs/deployment/github-ecs.md)，同步更新模型、字典和测试。若未来改用 Prisma Migrate，需先处理基线及工具自己的迁移记录表。
