@@ -12,6 +12,18 @@ export default defineNuxtConfig({
     server: { fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.secrets/**', '**/backups/**'] } },
   },
   $production: {
+    app: {
+      head: {
+        script: [
+          {
+            innerHTML: `window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());`,
+          },
+          { async: true, src: 'https://www.googletagmanager.com/gtm.js?id=GTM-WNKH4TKC' },
+        ],
+      },
+    },
     routeRules: {
       '/api/v1/discovery': { proxy: 'http://api:3001/api/v1/discovery' },
       '/api/v1/discovery/**': { proxy: 'http://api:3001/api/v1/discovery/**' },
