@@ -70,9 +70,17 @@ else
   docker volume create "$volume" >/dev/null
 fi
 
-# Compose bind mounts secret files. Non-root container users need read access to these four files.
+# One-time key for unverified phone lookups on existing installations.
+if [[ ! -e "$secrets/member_key" ]]; then
+  if [[ -f "$previous/apps/api/prisma/migrations/004_members_training.sql" ]]; then
+    echo 'Restore the original member_key before continuing.' >&2
+    exit 1
+  fi
+  openssl rand -hex 32 > "$secrets/member_key"
+fi
+[[ -s "$secrets/member_key" ]]
 chmod 700 "$secrets"
-chmod 444 "$secrets"/{postgres_password,app_db_password,admin_db_password,admin_initial_hash}
+chmod 444 "$secrets"/{postgres_password,app_db_password,admin_db_password,admin_initial_hash,member_key}
 ln -sfnT "$secrets" "$release/.secrets"
 compose "$release" config --quiet
 compose "$release" up -d --no-build --pull never --no-recreate --wait --wait-timeout 180 db
@@ -94,6 +102,11 @@ start_apps() {
   for url in 3001/api/v1/health/db 3000/api/v1/discovery 5173/api/v1/health; do
     curl -fsS --retry 3 --retry-all-errors --max-time 12 "http://127.0.0.1:$url" -o /dev/null || return 1
   done
+  if [[ -f "$dir/apps/api/prisma/migrations/004_members_training.sql" ]]; then
+    for url in api/v1/auth api/v1/auth/training training wap/training; do
+      curl -fsS --retry 3 --retry-all-errors --max-time 12 "http://127.0.0.1:3000/$url" -o /dev/null || return 1
+    done
+  fi
 }
 
 if ! start_apps "$release"; then

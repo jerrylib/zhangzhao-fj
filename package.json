@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "pnpm dev:db && turbo run dev",
-    "dev:db": "node infrastructure/docker/prepare.mjs && docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --wait db",
+    "dev:db": "node infrastructure/docker/prepare.mjs && docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --wait db && node infrastructure/docker/migrate-local.mjs",
     "dev:web": "pnpm --filter @zhangzhao/web dev",
     "dev:api": "pnpm --filter @zhangzhao/api dev",
     "dev:admin": "pnpm --filter @zhangzhao/admin dev",

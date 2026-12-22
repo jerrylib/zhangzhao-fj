@@ -11,6 +11,8 @@
 ```powershell
 node infrastructure/docker/prepare.mjs
 docker compose config --quiet
+docker compose up -d --wait db
+node infrastructure/docker/migrate-local.mjs
 docker compose up -d --build --wait
 docker compose ps
 ```
@@ -26,7 +28,7 @@ docker compose ps
 
 开发模式额外加载 [docker-compose.dev.yml](../../docker-compose.dev.yml)，只向本机发布 `127.0.0.1:5433`。本机已有的 `docker-compose.override.yml` 也可能提供相同映射。两个模式复用同一个外部数据卷，本地调试的写入会保留。服务器上只使用基础配置，勿复制本机的 override 文件或密码。
 
-更新全部应用时执行 `docker compose up -d --build --wait`。仅更新官网可执行 `docker compose up -d --build --wait web`。查看后端日志可用 `docker compose logs --tail 100 api`。使用 `docker compose stop` 停止，使用 `docker compose start` 恢复。
+更新全部应用时重复上方启动步骤。仅更新官网可执行 `docker compose up -d --build --wait web`。查看后端日志可用 `docker compose logs --tail 100 api`。使用 `docker compose stop` 停止，使用 `docker compose start` 恢复。
 
 ## 数据与密码
 

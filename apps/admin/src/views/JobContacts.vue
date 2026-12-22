@@ -55,7 +55,7 @@ async function save() {
   <ElDialog :model-value="true" :title="job.name + ' · 联系方式'" width="min(92vw,540px)" @close="emit('close')">
     <form v-if="form" class="publisher-form" @submit.prevent="save">
       <label>职位发布者（公开）<ElInput v-model="form.name" maxlength="30" placeholder="例如 王经理，请勿填写联系方式"/></label>
-      <small>以下内容仅登录后可见，可同时填写多种方式。开发环境请使用测试资料。</small>
+      <small>以下内容仅登录后可见，可同时填写多种方式。</small>
       <label>手机号码<ElInput v-model="form.phone" maxlength="11" placeholder="11 位手机号"/></label>
       <label>QQ 号<ElInput v-model="form.qq" maxlength="12"/></label>
       <div v-for="(label,key) in codes" :key="key">

@@ -1,6 +1,6 @@
 # 字段字典
 
-下表使用 PostgreSQL 物理名称。所有表都有 UUID 主键 `id` 和创建时间 `created_at`。标为「可更新」的表另有 `updated_at`，由数据库自动维护。时间均为带时区时间，金额单位为人民币分。
+下表使用 PostgreSQL 物理名称。初始基线中的表都有 UUID 主键 `id` 和创建时间 `created_at`。标为「可更新」的表另有 `updated_at`，由数据库自动维护。时间均为带时区时间，金额默认以人民币分为单位，培训费用以元为单位。
 
 字段名后的 `?` 表示可以为空。外键按列顺序对应，默认禁止删除被引用的记录。索引和检查条件见 [SQL 基线](../../apps/api/prisma/001_init.sql)。
 
@@ -653,3 +653,16 @@
 唯一约束包括 `(campaign_id, stat_date)`。
 
 - `(campaign_id)` → `zz-ad-campaign(id)`
+
+## 会员登录与培训报名（004）
+
+下表中带 `?` 的字段允许为空，完整约束见 [004 迁移](../../apps/api/prisma/migrations/004_members_training.sql)。
+
+| 表 | 字段与用途 |
+| --- | --- |
+| zz-member | user_id uuid 主键关联 zz-user。login varchar(20)? 为唯一账号，phone_key char(64)? 为手机号带密钥摘要，phone_suffix varchar(4)? 是展示尾号。device_digest char(64)? 和 device_expires timestamptz? 限制尾号登录的浏览器和有效期。手机号未核实，不写入 zz-identity。 |
+| zz-member-session | digest char(64) 主键为会话摘要，user_id uuid 关联会员，expires_at timestamptz 为失效时间。 |
+| zz-login-limit | bucket char(64) 主键为限流对象摘要，attempts int 为次数，expires_at timestamptz 为窗口结束时间。 |
+| zz-job-contact | job_id uuid 主键关联职位，company_id uuid 关联企业，payload jsonb 保存发布者名和联系方式。 |
+| zz-course | id int 自增主键，title varchar(80) 为班名，fee int 为费用（元），location、schedule 各 varchar(150) 为地点和时间，summary varchar(1000) 为简介。 |
+| zz-enrollment | course_id int 关联课程，user_id uuid 关联会员，两列组成主键。name varchar(40) 为姓名，contact varchar(11) 为通知手机，created_at timestamptz 为报名时间。 |

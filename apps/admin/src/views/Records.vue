@@ -17,7 +17,6 @@ import {
 } from '../core'
 import Editor from './Editor.vue'
 import JobContacts from './JobContacts.vue'
-const contactsEnabled = import.meta.env.DEV
 const contactJob = ref<Row>()
 const route = useRoute(),
   router = useRouter()
@@ -177,7 +176,7 @@ onMounted(async () => {
               <button v-else class="link" @click="show(r, !write)">
                 <PencilLine v-if="write" /><Eye v-else />{{ write ? '编辑' : '查看' }}
               </button>
-              <button v-if="contactsEnabled && page === 'jobs' && write" class="link" @click="contactJob = r">联系方式</button>
+              <button v-if="page === 'jobs' && write" class="link" @click="contactJob = r">联系方式</button>
             </td>
           </tr>
         </tbody>

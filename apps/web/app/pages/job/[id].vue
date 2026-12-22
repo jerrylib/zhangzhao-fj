@@ -3,7 +3,6 @@ import { ArrowUpRight, BadgeCheck, BriefcaseBusiness, Building2, GraduationCap, 
 import { experience, salary, workLabels, type JobDetail } from '~/utils/recruitment'
 
 definePageMeta({ alias: ['/wap/job/:id'] })
-const devLogin = import.meta.dev
 const route = useRoute()
 const prefix = route.path.startsWith('/wap/') ? '/wap' : ''
 const id = String(route.params.id)
@@ -36,7 +35,7 @@ useHead({ title: () => job.value ? job.value.title + ' · ' + job.value.company 
           </div>
           <p>{{ job.description }}</p>
           <footer>{{ job.category }} · {{ date.format(new Date(job.published_at)) }}发布</footer>
-          <JobPublisher v-if="devLogin" :key="job.id + version" :job="job" @login="login" />
+          <JobPublisher :key="job.id + version" :job="job" @login="login" />
         </article>
         <aside class="panel">
           <div class="verified"><BadgeCheck />已认证企业</div>
