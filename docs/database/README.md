@@ -1,6 +1,6 @@
 # 福州招聘平台数据库设计
 
-初始基线包含 37 张业务表，[运营后台迁移](../../apps/api/prisma/003_admin.sql)增加 3 张，共 40 张。模型面向 PostgreSQL 15+ 和 PostGIS 3，按城市开通站点，账号与企业跨站复用。
+初始基线包含 37 张业务表，[运营后台迁移](../../apps/api/prisma/003_admin.sql)增加 3 张，[会员与培训迁移](../../apps/api/prisma/migrations/004_members_training.sql)增加 6 张，共 46 张。模型面向 PostgreSQL 15+ 和 PostGIS 3，按城市开通站点，账号与企业跨站复用。
 
 - [字段字典](./dictionary.md)列出字段类型、可空性、默认值、业务含义和关联键。
 - [执行与验证说明](../../apps/api/prisma/README.md)说明空库初始化、福州站配置和回滚测试。

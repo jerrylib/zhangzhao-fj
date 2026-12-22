@@ -100,7 +100,7 @@ curl -fsS http://127.0.0.1:3001/api/v1/health/db
 | /home/deploy/config/certs/ | gateway 只读挂载到 /etc/nginx/certs/ |
 | /home/deploy/config/api.env | API 的 PGHOST、PGPORT、PGDATABASE、PGUSER、ADMIN_PGUSER 和密码文件路径 |
 | /home/deploy/config/db.env | 内置 PostgreSQL 初始化参数 |
-| ~/zhangzhao-fj-deploy/.secrets/ | 独立保存 postgres_password、app_db_password、admin_db_password 等凭据 |
+| ~/zhangzhao-fj-deploy/.secrets/ | 独立保存 postgres_password、app_db_password、admin_db_password、member_key 等凭据 |
 
 www.zhangzhao-fj.com 转发到 web:3000，admin.zhangzhao-fj.com 转发到 admin:5173，api.zhangzhao-fj.com 转发到 api:3001。根域名的 HTTP 请求会跳转到 HTTPS 官网并保留路径和查询参数。直接访问 https://zhangzhao-fj.com 需要额外配置覆盖根域名的证书，目前默认拒绝该 TLS 握手。保留默认站点 /gateway-health 健康检查。
 
@@ -140,3 +140,10 @@ dc up -d --no-build --pull never --no-deps --force-recreate --wait api
 - PostgreSQL 继续使用外部卷 `zhangzhao-fj-pg16-data`。ECS 每次激活版本时先检查 003 基线，再用 pg_dump 备份当前数据库并用 pg_restore 读取校验。备份在 releases 同级的 backups 目录，文件名含发布版本。备份或迁移失败会中止发布，旧应用继续运行。请监控磁盘、定期转存异地并清理过期备份。备份不包含集群角色、密钥和应用配置。
 - 在 [migrations](../../apps/api/prisma/migrations) 中追加三位编号、小写英文数字和下划线组成的 SQL 文件，例如 `004_add_job_index.sql`。空卷初始化后和已有库都会按编号执行。系统通过 `public.zz_schema_migrations` 记录文件名、SHA-256 和执行时间。禁止修改、移除或插入早于已发布版本的脚本。只修改 Prisma 模型不会升级数据库。
 - 只提交经过审核、以分号结束的事务内 SQL，按需授予应用角色权限。禁止事务控制、psql 命令和 CREATE INDEX CONCURRENTLY。本批 SQL 与版本记录一起提交，锁等待上限 10 秒。先加字段，待旧版停用后再另行删除。应用健康检查失败只回退镜像，保留已提交的迁移。需要恢复时先暂停写入，在具备原角色和扩展的独立空库用 pg_restore -e 验证备份，核对备份后新增的数据再决定切换。
+
+### 会员和培训上线检查
+
+- 首次部署 004 时，脚本在服务器的 `.secrets` 目录内生成 `member_key`，用于手机号查询摘要。升级已有站点需要主机提供 openssl，后续恢复数据库时必须一并恢复原密钥，请单独备份。
+- 发布脚本检查网站登录状态接口、培训列表接口、电脑及手机培训页面。首次上线课程列表为空，超级管理员在「招聘管理 → 培训报名」中新增培训班。测试库里的模拟数据不会迁入。
+- 尾号登录不发送短信，也不验证手机号所有权。任何知道号码的人都能首次登记，不能用作实名认证、手机号找回或授权证明。已登记号码仅允许最近授权的浏览器使用尾号登录，设备凭据有效期为 180 天，会员会话有效期为 7 天。换设备前须设置密码，密码登录后会授权新浏览器。公用设备退出时应取消尾号登录。正式核验号码归属需要短信等独立验证。
+- 报名只登记姓名和联系电话，不收款、不颁证。联系方式与会员登录信息独立。仅超级管理员可管理课程、查看和导出报名名单。名单包含个人信息，请限制导出文件的访问范围。

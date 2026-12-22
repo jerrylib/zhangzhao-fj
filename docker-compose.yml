@@ -41,7 +41,7 @@ services:
     env_file: ./config/api.env
     environment:
       ADMIN_SECURE_COOKIE: "${ADMIN_SECURE_COOKIE:-false}"
-    secrets: [app_db_password, admin_db_password]
+    secrets: [app_db_password, admin_db_password, member_key]
     ports:
       - "127.0.0.1:${API_PORT:-3001}:3001"
     healthcheck:
@@ -89,5 +89,7 @@ secrets:
     file: ./.secrets/app_db_password
   admin_db_password:
     file: ./.secrets/admin_db_password
+  member_key:
+    file: ./.secrets/member_key
   admin_initial_hash:
     file: ./.secrets/admin_initial_hash

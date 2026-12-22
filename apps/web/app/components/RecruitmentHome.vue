@@ -1,5 +1,4 @@
 <script setup lang="ts">
-const devLogin = import.meta.dev
 import { ArrowRight, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, MapPin, Menu, RotateCw, Search, SlidersHorizontal, X } from '@lucide/vue'
 import { salary, workLabels as labels, type WorkType } from '~/utils/recruitment'
 
@@ -17,7 +16,33 @@ interface Result {
 }
 const tabs = { recommended: '推荐职位', latest: '最新发布', companies: '在招企业' }
 const initial = { city: 'fuzhou', mode: 'jobs', sort: 'recommended', q: '', area: '', category: '', type: '', page: 1 }
-const filters = useState('discovery-filters', () => ({ ...initial }))
+const route = useRoute()
+const navItems = { home: '首页', jobs: '找工作', companies: '找企业', part_time: '兼职', intern: '实习' }
+type NavKey = keyof typeof navItems
+const filters = computed(() => {
+  const value = (key: string) => {
+    const raw = route.query[key]
+    return typeof raw === 'string' ? raw.trim() : ''
+  }
+  const id = (key: string) => /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value(key)) ? value(key) : ''
+  const target = value('tab')
+  const type = target === 'part_time' || target === 'intern' ? target : value('type')
+  const page = Number(value('page'))
+  return {
+    city: /^[a-z0-9_-]{1,40}$/i.test(value('city')) ? value('city') : initial.city,
+    mode: target === 'companies' ? 'companies' : 'jobs',
+    sort: target === 'jobs' || value('sort') === 'latest' ? 'latest' : initial.sort,
+    type: Object.hasOwn(labels, type) ? type : '',
+    area: id('area'), category: id('category'), q: value('q').slice(0, 100),
+    page: Number.isInteger(page) && page >= 1 && page <= 10000 ? page : 1,
+  }
+})
+function activeNav(state: typeof initial): NavKey {
+  if (state.mode === 'companies') return 'companies'
+  if (state.type === 'part_time' || state.type === 'intern') return state.type
+  return state.sort === 'latest' ? 'jobs' : 'home'
+}
+const currentNav = computed(() => activeNav(filters.value))
 const keyword = ref(filters.value.q)
 const searchMode = ref(filters.value.mode)
 const open = ref('')
@@ -30,17 +55,54 @@ const emptyLabel = computed(() => filters.value.mode === 'companies' ? '在招�
 const areaName = computed(() => data.value?.areas.find(a => a.id === filters.value.area)?.name || city.value + '全域')
 const categoryName = computed(() => data.value?.categories.find(c => c.id === filters.value.category)?.name || '全部职位类别')
 const caption = computed(() => filters.value.type ? labels[filters.value.type as WorkType] : '')
-const onWap = useRoute().path.startsWith('/wap')
+const onWap = route.path.startsWith('/wap')
+watch(filters, (next, prev) => {
+  if (next.q !== prev.q) keyword.value = next.q
+  searchMode.value = next.mode
+  open.value = ''
+})
 useHead({ title: () => (city.value ? city.value + '招聘' : '本地招聘') + ' · 掌招福建', link: [{rel: 'icon', href: '/zz.svg'}] })
 
 function toggle(name: string) {
   open.value = open.value === name ? '' : name
 }
-function navigate(changes: Partial<typeof initial>, scroll = true) {
+function destination(changes: Partial<typeof initial>) {
+  const next = { ...filters.value, page: 1, ...changes }
+  const target = activeNav(next)
+  const query = { ...route.query }
+  for (const key of ['tab', 'city', 'sort', 'type', 'area', 'category', 'q', 'page']) delete query[key]
+  if (target !== 'home') query.tab = target
+  if (next.city !== initial.city) query.city = next.city
+  if (next.sort === 'latest' && target !== 'jobs') query.sort = next.sort
+  if (next.type && target !== next.type) query.type = next.type
+  if (next.area) query.area = next.area
+  if (next.category) query.category = next.category
+  if (next.q) query.q = next.q
+  if (next.page > 1) query.page = String(next.page)
+  return { path: route.path, query }
+}
+function navTarget(key: NavKey) {
+  if (key === 'home') return destination({ ...initial, city: filters.value.city })
+  if (key === 'jobs') return destination({ mode: 'jobs', type: '', sort: 'latest' })
+  if (key === 'companies') return destination({ mode: 'companies', type: '', sort: 'recommended' })
+  return destination({ mode: 'jobs', type: key, sort: 'recommended' })
+}
+function onNavClick(key: NavKey, event: MouseEvent) {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  if (key === 'home') {
+    keyword.value = ''
+    searchMode.value = initial.mode
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+  afterClick(key !== 'home')
+}
+function afterClick(scroll: boolean) {
   open.value = ''
-  filters.value = { ...filters.value, page: 1, ...changes }
-  searchMode.value = filters.value.mode
   if (scroll) section.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+function navigate(changes: Partial<typeof initial>, scroll = true) {
+  afterClick(scroll)
+  return navigateTo(destination(changes))
 }
 function reset(home = false) {
   keyword.value = ''
@@ -86,15 +148,13 @@ onUnmounted(() => {
           </div>
         </div>
         <nav :class="{expanded:open==='nav'}" aria-label="主导航">
-          <button :class="{current:!hasFilter && tab==='recommended'}" @click="reset(true)">首页</button>
-          <button :class="{current:tab==='latest' && !filters.type}" @click="navigate({mode:'jobs', type:'',sort:'latest'})">找工作</button>
-          <button :class="{current:tab==='companies'}" @click="selectTab('companies')">找企业</button>
-          <button :class="{current:filters.type==='part_time' && tab!=='companies'}" @click="chooseType('part_time')">兼职</button>
-          <button :class="{current:filters.type==='intern' && tab!=='companies'}" @click="chooseType('intern')">实习</button>
-          <NuxtLink v-if="devLogin" class="training" :to="onWap ? '/wap/training' : '/training'">培训报名</NuxtLink>
+          <NuxtLink v-for="(label, key) in navItems" :key="key" class="nav-link" :to="navTarget(key)"
+            :class="{ current: currentNav === key }" :aria-current="currentNav === key ? 'page' : undefined"
+            @click="onNavClick(key, $event)">{{ label }}</NuxtLink>
+          <NuxtLink class="training" :to="onWap ? '/wap/training' : '/training'">培训报名</NuxtLink>
           <a class="mobile-only" href="/company">企业招聘中心</a>
         </nav>
-        <DemoLogin v-if="devLogin" profile />
+        <MemberLogin profile />
         <button data-picker class="menu mobile-only" aria-label="导航菜单" :aria-expanded="open==='nav'" @click="toggle('nav')"><X v-if="open==='nav'"/><Menu v-else/></button>
       </div>
     </header>

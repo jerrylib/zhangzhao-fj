@@ -6,7 +6,8 @@
     "dev": "node --env-file=dev.env node_modules/@nestjs/cli/bin/nest.js start --watch",
     "build": "nest build",
     "start": "node dist/main.js",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:members": "nest build && node test-members.cjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.0",

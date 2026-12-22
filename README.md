@@ -38,3 +38,14 @@ pnpm dev
 ## Docker Compose
 
 在根目录运行 `node infrastructure/docker/prepare.mjs` 初始化外部数据卷和本地密码，随后运行 `docker compose up -d --build --wait`。访问端口与直接启动开发服务相同，二者择一。详见[部署与备份](./docs/deployment/README.md)。
+
+## 会员登录与技能培训报名
+
+`pnpm dev:db` 会生成本地会员密钥并应用增量迁移。官网支持账号密码注册和登录，也可使用手机号与后四位在个人浏览器登记。尾号不验证号码归属，请先设置密码再换设备。详见[上线说明](./docs/deployment/github-ecs.md#会员和培训上线检查)。
+
+超级管理员可在后台「招聘管理 → 培训报名」开班。官网入口为 `/training` 和 `/wap/training`。本地集成测试使用独立的临时 PostGIS 容器，需先在 Docker 中准备好 `postgis/postgis:16-3.5` 镜像。
+
+```powershell
+pnpm --filter @zhangzhao/web build
+pnpm --filter @zhangzhao/api test:members --web
+```

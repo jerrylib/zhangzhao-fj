@@ -25,6 +25,8 @@ gtag('js', new Date());`,
       },
     },
     routeRules: {
+      '/api/v1/auth': { proxy: 'http://api:3001/api/v1/auth' },
+      '/api/v1/auth/**': { proxy: 'http://api:3001/api/v1/auth/**' },
       '/api/v1/discovery': { proxy: 'http://api:3001/api/v1/discovery' },
       '/api/v1/discovery/**': { proxy: 'http://api:3001/api/v1/discovery/**' },
     },

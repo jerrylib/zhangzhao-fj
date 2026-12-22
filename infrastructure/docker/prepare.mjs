@@ -17,7 +17,7 @@ mkdirSync('.secrets', { recursive: true, mode: 0o700 })
 if (exists && existsSync('.secrets/admin_initial_hash') && !existsSync('.secrets/admin_db_password')) {
   throw new Error('Restore the original admin_db_password before starting this database.')
 }
-for (const file of [...files, '.secrets/admin_db_password']) {
+for (const file of [...files, '.secrets/admin_db_password', '.secrets/member_key']) {
   if (!existsSync(file)) {
     writeFileSync(file, randomBytes(32).toString('hex'), { flag: 'wx', mode: 0o600 })
   }

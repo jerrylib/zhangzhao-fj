@@ -1,5 +1,4 @@
 <script setup lang="ts">
-const devLogin = import.meta.dev
 const login = ref<{ requireLogin(): void }>()
 const sessionVersion = ref(0)
 function requireLogin() { login.value?.requireLogin() }
@@ -17,7 +16,7 @@ useHead({ link: [{ rel: 'icon', href: '/zz.svg' }] })
       <header class="detail-bar">
         <div class="bound">
           <NuxtLink class="logo" :to="prefix || '/'"><img src="/zz.svg" alt="">掌招福建</NuxtLink>
-          <DemoLogin v-if="devLogin" ref="login" @changed="sessionVersion++" />
+          <MemberLogin ref="login" @changed="sessionVersion++" />
           <NuxtLink :to="prefix || '/'"><ArrowLeft />返回招聘列表</NuxtLink>
         </div>
       </header>
