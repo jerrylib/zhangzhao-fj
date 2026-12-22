@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import {
-  LayoutDashboard,
+  GraduationCap, LayoutDashboard,
   BriefcaseBusiness,
   Building2,
   Tags,
@@ -15,6 +15,7 @@ import { ElMessage } from 'element-plus'
 export const sections = {
   overview: { title: '工作台', single: '工作台', icon: LayoutDashboard, group: '概览' },
   jobs: { title: '岗位管理', single: '岗位', icon: BriefcaseBusiness, group: '招聘管理' },
+  training: { title: '培训报名', single: '培训班', icon: GraduationCap, group: '招聘管理' },
   companies: { title: '公司管理', single: '公司', icon: Building2, group: '招聘管理' },
   categories: { title: '职位分类', single: '分类', icon: Tags, group: '基础资料' },
   areas: { title: '行政区域', single: '区域', icon: MapPin, group: '基础资料' },
@@ -64,7 +65,7 @@ export interface Me {
   permissions: Partial<Record<Page, 'read' | 'manage'>>
 }
 export const me = ref<Me>()
-export const allowed = computed(() => keys.filter((k) => me.value?.permissions[k]))
+export const allowed = computed(() => keys.filter((k) => k === 'training' ? import.meta.env.DEV && me.value?.root : me.value?.permissions[k]))
 export const canWrite = (k: Page) => me.value?.permissions[k] === 'manage'
 export const stamp = (value: string) =>
   value

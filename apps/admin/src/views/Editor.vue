@@ -107,7 +107,7 @@ async function submit() {
             <div class="matrix-row">
               <strong>页面权限</strong><span>无权限</span><span>只读</span><span>管理</span>
             </div>
-            <div v-for="p in keys" :key="p" class="matrix-row">
+            <div v-for="p in keys.filter(key => key !== 'training')" :key="p" class="matrix-row">
               <span>{{ sections[p].title }}</span>
               <label v-for="(option, i) in ['', 'read', 'manage']" :key="i">
                 <input

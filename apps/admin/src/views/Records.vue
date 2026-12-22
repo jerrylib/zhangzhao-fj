@@ -16,6 +16,9 @@ import {
   type Options,
 } from '../core'
 import Editor from './Editor.vue'
+import JobContacts from './JobContacts.vue'
+const contactsEnabled = import.meta.env.DEV
+const contactJob = ref<Row>()
 const route = useRoute(),
   router = useRouter()
 const page = route.params.page as Page
@@ -174,6 +177,7 @@ onMounted(async () => {
               <button v-else class="link" @click="show(r, !write)">
                 <PencilLine v-if="write" /><Eye v-else />{{ write ? '编辑' : '查看' }}
               </button>
+              <button v-if="contactsEnabled && page === 'jobs' && write" class="link" @click="contactJob = r">联系方式</button>
             </td>
           </tr>
         </tbody>
@@ -199,6 +203,7 @@ onMounted(async () => {
       </button>
     </div>
   </section>
+  <JobContacts v-if="contactJob" :job="contactJob" @close="contactJob = undefined" />
   <Editor
     v-if="editing"
     :page="page"

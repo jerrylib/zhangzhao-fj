@@ -102,17 +102,21 @@ curl -fsS http://127.0.0.1:3001/api/v1/health/db
 | /home/deploy/config/db.env | 内置 PostgreSQL 初始化参数 |
 | ~/zhangzhao-fj-deploy/.secrets/ | 独立保存 postgres_password、app_db_password、admin_db_password 等凭据 |
 
-默认域名 zhangzhao-fj.com 和 www.zhangzhao-fj.com 转发到 web:3000，admin.zhangzhao-fj.com 转发到 admin:5173，api.zhangzhao-fj.com 转发到 api:3001。替换实际域名时同步调整 HTTP 和 HTTPS 的 server_name、DNS 和安全组。保留默认站点 /gateway-health 健康检查。
+www.zhangzhao-fj.com 转发到 web:3000，admin.zhangzhao-fj.com 转发到 admin:5173，api.zhangzhao-fj.com 转发到 api:3001。根域名的 HTTP 请求会跳转到 HTTPS 官网并保留路径和查询参数。直接访问 https://zhangzhao-fj.com 需要额外配置覆盖根域名的证书，目前默认拒绝该 TLS 握手。保留默认站点 /gateway-health 健康检查。
 
-首次发布前，以部署账号在 ECS 安装覆盖全部域名的 PEM 证书链和匹配的私钥。泛域名 *.zhangzhao-fj.com 不覆盖根域名。以下两条 install 命令中的源路径请换成实际证书路径。
+入口 Nginx 按域名选择证书。启用新版配置前，以部署账号将三套 PEM 证书链和匹配的私钥放到 `/home/deploy/config/certs/`。官网沿用已有文件名，API 和后台保留阿里云 Nginx 下载包中的域名文件名。请将下方源路径替换为实际路径，已有官网证书可跳过对应的两条命令。
 
 ```bash
 install -d -m 700 /home/deploy/config/certs
 install -m 644 /path/to/fullchain.pem /home/deploy/config/certs/fullchain.pem
 install -m 600 /path/to/privkey.pem /home/deploy/config/certs/privkey.pem
+for domain in api.zhangzhao-fj.com admin.zhangzhao-fj.com; do
+  install -m 644 "/path/to/$domain.pem" "/home/deploy/config/certs/$domain.pem"
+  install -m 600 "/path/to/$domain.key" "/home/deploy/config/certs/$domain.key"
+done
 ```
 
-已有 HTTP 配置不会被覆盖。升级前请对照仓库 config/nginx/default.conf 和 config/admin/default.conf 合并修改，确保网关使用 listen 443 ssl 和 admin:5173，后台使用 listen 5173。部署前会检查证书文件及 Nginx 语法。证书续期后需重载 gateway。
+发布脚本保留已有配置。先备份并将仓库 `config/nginx/default.conf` 中的改动合并到 ECS 的 `/home/deploy/config/nginx/default.conf`，确认每个 HTTPS 站点使用对应证书。部署时 nginx -t 会校验配置引用的文件，缺少证书或私钥不匹配时会停止部署。更新配置或续期后请按下方命令检查并重载 gateway。
 
 在 ECS 部署账号下执行以下命令，按需选择对应操作。
 
@@ -133,4 +137,6 @@ dc up -d --no-build --pull never --no-deps --force-recreate --wait api
 - 自动部署打开后，正常合并到 master 即可。要暂停，请将 ECS_AUTO_DEPLOY 改为 `false`。
 - 每个版本位于 `~/zhangzhao-fj-deploy/releases/<提交号>-<运行号>-<重试号>`。current 指向健康版本，previous 指向上个版本。若应用启动或接口检查失败，脚本尝试恢复上个版本的应用镜像，任务仍显示失败以便排查。第一次发布没有可回退版本。更新时可能短暂中断。
 - 已有成功版本时，可在服务器执行 `bash ~/zhangzhao-fj-deploy/previous/infrastructure/deploy/activate.sh` 手动切回。请保留回退需要的镜像和配置。数据库绑定的初始脚本可能仍来自最早版本，清理磁盘前先核对容器挂载。
-- PostgreSQL 继续使用外部卷 `zhangzhao-fj-pg16-data`。应用发布不会删除或自动迁移现有数据库。若涉及新表或字段，先做好[数据库备份](README.md)，按发布计划应用兼容旧版的增量 SQL，再发布新应用。回滚不会撤销 SQL。数据库备份、磁盘清理和自动迁移需单独安排。
+- PostgreSQL 继续使用外部卷 `zhangzhao-fj-pg16-data`。ECS 每次激活版本时先检查 003 基线，再用 pg_dump 备份当前数据库并用 pg_restore 读取校验。备份在 releases 同级的 backups 目录，文件名含发布版本。备份或迁移失败会中止发布，旧应用继续运行。请监控磁盘、定期转存异地并清理过期备份。备份不包含集群角色、密钥和应用配置。
+- 在 [migrations](../../apps/api/prisma/migrations) 中追加三位编号、小写英文数字和下划线组成的 SQL 文件，例如 `004_add_job_index.sql`。空卷初始化后和已有库都会按编号执行。系统通过 `public.zz_schema_migrations` 记录文件名、SHA-256 和执行时间。禁止修改、移除或插入早于已发布版本的脚本。只修改 Prisma 模型不会升级数据库。
+- 只提交经过审核、以分号结束的事务内 SQL，按需授予应用角色权限。禁止事务控制、psql 命令和 CREATE INDEX CONCURRENTLY。本批 SQL 与版本记录一起提交，锁等待上限 10 秒。先加字段，待旧版停用后再另行删除。应用健康检查失败只回退镜像，保留已提交的迁移。需要恢复时先暂停写入，在具备原角色和扩展的独立空库用 pg_restore -e 验证备份，核对备份后新增的数据再决定切换。

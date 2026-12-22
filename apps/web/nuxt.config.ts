@@ -1,10 +1,29 @@
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
+  runtimeConfig: {
+    public: {
+      icpNumber: '',
+      fujianTalentUrl: '',
+      fushangJobsUrl: 'https://jy.fjbu.edu.cn/career/index',
+    },
+  },
   devtools: { enabled: false },
   vite: {
     server: { fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.secrets/**', '**/backups/**'] } },
   },
   $production: {
+    app: {
+      head: {
+        script: [
+          {
+            innerHTML: `window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());`,
+          },
+          { async: true, src: 'https://www.googletagmanager.com/gtm.js?id=GTM-WNKH4TKC' },
+        ],
+      },
+    },
     routeRules: {
       '/api/v1/discovery': { proxy: 'http://api:3001/api/v1/discovery' },
       '/api/v1/discovery/**': { proxy: 'http://api:3001/api/v1/discovery/**' },

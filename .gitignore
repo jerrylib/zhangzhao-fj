@@ -17,3 +17,4 @@ Thumbs.db
 backups/
 /config/certs/
 /docker-compose.override.yml
+/apps/api/.demo-auth/
