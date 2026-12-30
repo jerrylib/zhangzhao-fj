@@ -16,6 +16,7 @@ import {
   type Options,
 } from '../core'
 import Editor from './Editor.vue'
+import RecordImport from './RecordImport.vue'
 import JobContacts from './JobContacts.vue'
 const contactJob = ref<Row>()
 const route = useRoute(),
@@ -114,6 +115,7 @@ onMounted(async () => {
 <template>
   <div class="headline">
     <h1>{{ section.title }}</h1>
+    <RecordImport v-if="write && (page === 'jobs' || page === 'companies')" :page="page" :options="options" @saved="saved" />
     <button v-if="write" class="primary" :disabled="busy || failure" @click="show()">
       <Plus />新增{{ section.single }}
     </button>

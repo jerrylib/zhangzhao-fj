@@ -26,7 +26,7 @@ const lists = {
     s.login AS actor,a.created_at AS updated_at FROM "zz-audit-log" a JOIN "zz-staff" s ON a.staff_id=s.id`,
 }
 
-async function options(db: PoolClient, page: Page) {
+export async function options(db: PoolClient, page: Page) {
   const result: Record<string, unknown[]> = {}
   async function load(key: string, sql: string) {
     result[key] = (await db.query(sql)).rows
