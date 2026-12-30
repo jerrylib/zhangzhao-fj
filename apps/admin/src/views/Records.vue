@@ -2,7 +2,7 @@
 import { computed, ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Search, Plus, ChevronLeft, ChevronRight, RotateCw, PencilLine, Phone, Eye, LockKeyhole } from '@lucide/vue'
+import { Search, Plus, ChevronLeft, ChevronRight, RotateCw, PencilLine, Phone, Eye, LockKeyhole, CircleCheck, Clock3, CircleX, CircleMinus, FilePenLine } from '@lucide/vue'
 import {
   call,
   canWrite,
@@ -192,7 +192,7 @@ onMounted(async () => {
       </button>
     </form>
     <div class="table-scroll">
-      <table>
+      <table :class="{ 'job-list': page === 'jobs' }">
         <thead>
           <tr>
             <th v-for="(label, k) in columns[page]" :key="k">{{ label }}</th>
@@ -202,16 +202,24 @@ onMounted(async () => {
         </thead>
         <tbody>
           <tr v-for="r in rows" :key="r.id">
-            <td v-for="(_, k) in columns[page]" :key="k">
-              <span v-if="k === 'enabled'" class="pill" :class="{ ok: r.enabled }">{{
-                r.enabled ? '已启用' : '已停用'
-              }}</span>
-              <span v-else-if="k === 'state'" class="pill" :class="r.state">{{ statusNames[r.state] }}</span>
+            <td v-for="(label, k) in columns[page]" :key="k" :data-label="label" :data-field="k">
+              <span v-if="k === 'enabled'" class="pill" :class="{ ok: r.enabled }">
+                <CircleCheck v-if="r.enabled" aria-hidden="true" /><CircleMinus v-else aria-hidden="true" />
+                {{ r.enabled ? '已启用' : '已停用' }}
+              </span>
+              <span v-else-if="k === 'state'" class="pill" :class="r.state">
+                <CircleCheck v-if="r.state === 'published' || r.state === 'verified'" aria-hidden="true" />
+                <Clock3 v-else-if="r.state === 'pending'" aria-hidden="true" />
+                <CircleX v-else-if="r.state === 'rejected'" aria-hidden="true" />
+                <FilePenLine v-else-if="r.state === 'draft'" aria-hidden="true" />
+                <CircleMinus v-else aria-hidden="true" />
+                {{ statusNames[r.state] }}
+              </span>
               <span v-else-if="k === 'name'" class="strong">{{ r.name }}</span>
               <template v-else>{{ display(r, String(k)) }}</template>
             </td>
-            <td class="time">{{ stamp(page === 'users' ? r.created_at : r.updated_at) }}</td>
-            <td v-if="page !== 'audit'" :class="{ 'user-actions': page === 'users' }">
+            <td class="time" :data-label="page === 'users' ? '注册时间' : page === 'audit' ? '操作时间' : '更新时间'">{{ stamp(page === 'users' ? r.created_at : r.updated_at) }}</td>
+            <td v-if="page !== 'audit'" class="row-actions" :class="{ 'user-actions': page === 'users' }">
               <span v-if="r.root" class="quiet"><LockKeyhole />受保护</span>
               <button v-else class="link" :disabled="changing || busy" @click="show(r, !write)">
                 <PencilLine v-if="write" /><Eye v-else />{{ write ? '编辑' : '查看' }}
@@ -273,9 +281,8 @@ onMounted(async () => {
 .enable-user { color: #087a53; }
 .disable-user { color: #b45309; }
 .danger { color: #c43e31; }
-.job-contact {
-  margin-left: 14px;
-  padding-left: 14px;
-  border-left: 1px solid #dce5f2;
+.job-contact { margin-left: 16px; }
+@media (max-width: 1180px) {
+  .job-contact, .user-action { margin-left: 12px; }
 }
 </style>
