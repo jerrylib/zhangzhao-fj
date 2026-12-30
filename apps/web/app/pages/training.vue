@@ -7,6 +7,8 @@ const wap = useRoute().path.startsWith('/wap/')
 const base = '/api/v1/auth/training'
 const form = ref<HTMLDialogElement>()
 const selected = ref<Course>()
+const opening = ref<number>()
+const accountName = ref('')
 const courses = ref<Course[]>([])
 const signedIn = ref(false)
 const sessionVersion = ref(0)
@@ -37,13 +39,29 @@ async function load() {
   } finally { if (current === version) loading.value = false }
 }
 onMounted(load)
-function start(course: Course) {
-  if (!signedIn.value || course.enrolled) return
-  selected.value = course
+function sessionExpired() {
+  signedIn.value = false
+  sessionVersion.value++
+  form.value?.close()
+  notice.value = '登录已过期或账号已切换，请刷新页面后重新报名'
+}
+async function start(course: Course) {
+  if (!signedIn.value || course.enrolled || opening.value) return
+  const current = version
+  opening.value = course.id
   notice.value = error.value = ''
-  name.value = ''
-  contact.value = ''
-  form.value?.showModal()
+  try {
+    const defaults = await $fetch<{ name: string; contact: string | null }>(base + '/defaults', { retry: 0 })
+    if (current !== version) return
+    accountName.value = name.value = defaults.name
+    contact.value = defaults.contact ?? ''
+    selected.value = course
+    form.value?.showModal()
+  } catch (e: any) {
+    if (current !== version) return
+    if (e.status === 401) sessionExpired()
+    else error.value = '报名信息加载失败，请重试'
+  } finally { opening.value = undefined }
 }
 async function submit() {
   if (!selected.value || busy.value) return
@@ -52,16 +70,13 @@ async function submit() {
   error.value = ''
   try {
     await $fetch(base + '/enroll', { method:'POST', headers:{'x-zz-member':'1'},
-      body:{course:course.id,name:name.value,contact:contact.value} })
+      body:{course:course.id,name:name.value,contact:contact.value,account:accountName.value} })
     course.enrolled = true
     notice.value = '报名成功 · ' + course.title
     form.value?.close()
   } catch (e:any) {
     if (e.status === 401) {
-      signedIn.value = false
-      sessionVersion.value++
-      form.value?.close()
-      notice.value = '登录已过期，请重新登录后报名'
+      sessionExpired()
     } else if (e.status === 409) {
       course.enrolled = true
       notice.value = '你已报名该培训班'
@@ -71,7 +86,7 @@ async function submit() {
 }
 function clearForm() {
   selected.value = undefined
-  name.value = contact.value = error.value = ''
+  accountName.value = name.value = contact.value = error.value = ''
 }
 </script>
 
@@ -104,7 +119,9 @@ function clearForm() {
           <div><MapPin :size="16"/>{{ course.location }}</div>
           <div><Clock3 :size="16"/>{{ course.schedule }}</div>
           <footer><strong :class="{free:!course.fee}">{{ course.fee ? '¥' + course.fee : '免费培训' }}</strong>
-            <button class="primary" :disabled="!signedIn || course.enrolled" @click="start(course)">{{ course.enrolled ? '已报名' : '立即报名' }}</button>
+            <button class="primary" :disabled="!signedIn || course.enrolled || !!opening" @click="start(course)">
+              {{ course.enrolled ? '已报名' : opening === course.id ? '加载中…' : '立即报名' }}
+            </button>
           </footer>
         </article>
       </section>
@@ -116,7 +133,7 @@ function clearForm() {
         <p>{{ selected?.fee ? '培训费 ¥' + selected.fee + '，本次仅登记报名' : '免费培训' }}</p>
         <label>姓名<input v-model.trim="name" required maxlength="40" autocomplete="name" placeholder="请输入姓名"></label>
         <label>联系手机<input v-model.trim="contact" type="tel" required pattern="1[3-9][0-9]{9}" maxlength="11" autocomplete="tel" placeholder="请输入 11 位手机号"></label>
-        <p>联系方式仅用于培训通知，修改不会影响登录手机号。</p>
+        <p>修改仅对本次报名生效，不影响账号信息。</p>
         <p v-if="error" role="alert">{{ error }}</p>
         <button class="primary" :disabled="busy">{{ busy ? '提交中…' : '确认报名' }}</button>
       </form>

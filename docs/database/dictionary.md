@@ -656,11 +656,12 @@
 
 ## 会员登录与培训报名（004）
 
-下表中带 `?` 的字段允许为空，完整约束见 [004 迁移](../../apps/api/prisma/migrations/004_members_training.sql)。
+下表中带 `?` 的字段允许为空，完整约束见 [004 迁移](../../apps/api/prisma/migrations/004_members_training.sql)、[005 迁移](../../apps/api/prisma/migrations/005_member_sms.sql)及 [006 迁移](../../apps/api/prisma/migrations/006_member_phone_prefill.sql)。
 
 | 表 | 字段与用途 |
 | --- | --- |
-| zz-member | user_id uuid 主键关联 zz-user。login varchar(20)? 为唯一账号，phone_key char(64)? 为手机号带密钥摘要，phone_suffix varchar(4)? 是展示尾号。device_digest char(64)? 和 device_expires timestamptz? 限制尾号登录的浏览器和有效期。手机号未核实，不写入 zz-identity。 |
+| zz-member | user_id uuid 主键关联 zz-user。login varchar(20)? 为唯一用户名，sms_key char(64)? 为经过验证码校验的手机号带密钥摘要，phone_suffix varchar(4)? 为展示尾号。phone_ciphertext bytea? 加密保存已验证的登录手机号，用于本人报名时自动填写。旧 phone_key 仅兼容密码登录，旧 device_digest、device_expires 不再参与登录。 |
+| zz-member-code | phone_key char(64) 主键为手机号带密钥摘要，phone_suffix 为展示尾号。code_digest 和 setup_digest 分别保存验证码和资料设置凭证的摘要。phone_ciphertext bytea? 临时保存首次验证成功后的加密手机号，完成设置后清空。attempts 记录尝试次数，sent_at 和 expires_at 为发送和过期时间。 |
 | zz-member-session | digest char(64) 主键为会话摘要，user_id uuid 关联会员，expires_at timestamptz 为失效时间。 |
 | zz-login-limit | bucket char(64) 主键为限流对象摘要，attempts int 为次数，expires_at timestamptz 为窗口结束时间。 |
 | zz-job-contact | job_id uuid 主键关联职位，company_id uuid 关联企业，payload jsonb 保存发布者名和联系方式。 |

@@ -1,32 +1,28 @@
 <script setup lang="ts">
-import { CircleUserRound } from '@lucide/vue'
+import { CircleUserRound, MessageCircleMore, X } from '@lucide/vue'
 defineProps<{ profile?: boolean }>()
 const emit = defineEmits(['changed', 'dismiss'])
-const pending = ref(false)
-function requireLogin() {
-  pending.value = true
-  user.value = null
-  dialog.value?.showModal()
-}
-defineExpose({ requireLogin })
-function closed() {
-  reset()
-  if (pending.value && !user.value) emit('dismiss')
-  pending.value = false
-}
-type User = { name: string | null; suffix: string | null }
+type User = { name: string; suffix: string | null }
+const modes = { phone: '验证码登录', password: '密码登录', wechat: '微信扫码' }
+type Mode = keyof typeof modes
+const base = '/api/v1/auth'
 const dialog = ref<HTMLDialogElement>()
 const user = ref<User | null>(null)
-const modes = { phone: '手机尾号', password: '密码登录', register: '注册账号' }
-const mode = ref<keyof typeof modes>('phone')
-const setting = computed(() => !!user.value || mode.value === 'register')
+const mode = ref<Mode>('phone')
+const setupToken = ref('')
+const setting = computed(() => !!setupToken.value)
 const account = ref('')
 const secret = ref('')
 const error = ref('')
 const busy = ref(false)
-const forget = ref(false)
-const phone = computed(() => !user.value && mode.value === 'phone')
-const base = '/api/v1/auth'
+const pending = ref(false)
+const sentTo = ref('')
+const devCode = ref('')
+const countdown = ref(0)
+const remaining = computed(() => sentTo.value && account.value === sentTo.value ? countdown.value : 0)
+let timer: ReturnType<typeof setInterval>
+onUnmounted(() => clearInterval(timer))
+
 onMounted(async () => {
   try {
     const result = await $fetch<{ user: User | null }>(base)
@@ -34,25 +30,79 @@ onMounted(async () => {
   }
   catch { error.value = '登录服务暂不可用' }
 })
-function reset() {
-  forget.value = false
-  account.value = secret.value = error.value = ''
+
+function requireLogin() {
+  pending.value = true
+  user.value = null
+  dialog.value?.showModal()
 }
+defineExpose({ requireLogin })
+
+function switchMode(next: Mode) {
+  if (setting.value) sentTo.value = ''
+  mode.value = next
+  setupToken.value = secret.value = error.value = ''
+  account.value = next === 'phone' ? sentTo.value : ''
+}
+function closed() {
+  if (pending.value && !user.value) emit('dismiss')
+  pending.value = false
+  sentTo.value = devCode.value = ''
+  switchMode('phone')
+}
+
+async function sendCode() {
+  if (busy.value || remaining.value) return
+  if (!/^1[3-9]\d{9}$/.test(account.value)) {
+    error.value = '请输入正确的 11 位手机号'
+    return
+  }
+  busy.value = true
+  error.value = secret.value = devCode.value = ''
+  try {
+    const result = await $fetch<{ devCode?: string }>(base + '/code', {
+      method: 'POST', headers: { 'x-zz-member': '1' }, body: { account: account.value },
+    })
+    sentTo.value = account.value
+    devCode.value = result.devCode || ''
+    const until = Date.now() + 60000
+    countdown.value = 60
+    clearInterval(timer)
+    timer = setInterval(() => {
+      countdown.value = Math.max(0, Math.ceil((until - Date.now()) / 1000))
+      if (!countdown.value) clearInterval(timer)
+    }, 1000)
+  } catch (e: any) {
+    error.value = e.data?.message || '验证码发送失败，请稍后重试'
+  } finally { busy.value = false }
+}
+
 async function submit(action: 'setup' | 'login' | 'logout') {
   if (busy.value) return
   busy.value = true
   error.value = ''
   try {
-    const result = await $fetch<{ user: User | null }>(base + '/' + action, {
+    const credentials = { account: account.value, secret: secret.value }
+    const result = await $fetch<{ user: User | null; setupToken?: string }>(base + '/' + action, {
       method: 'POST', headers: { 'x-zz-member': '1' },
-      body: action === 'logout' ? { forget: forget.value } : { mode: mode.value, account: account.value, secret: secret.value },
+      body: action === 'logout' ? {} : action === 'setup'
+        ? { ...credentials, setupToken: setupToken.value }
+        : { ...credentials, mode: mode.value },
     })
+    if (result.setupToken) {
+      sentTo.value = account.value
+      setupToken.value = result.setupToken
+      account.value = secret.value = devCode.value = ''
+      return
+    }
     user.value = result.user
-    reset()
-    if (pending.value || !user.value || user.value.name) dialog.value?.close()
+    dialog.value?.close()
     emit('changed')
   } catch (e: any) {
-    error.value = e.data?.message || '登录服务暂不可用，请稍后再试'
+    if (action === 'setup' && e.status === 401) switchMode('phone')
+    error.value = action === 'setup' && e.status === 409
+      ? '用户名已被使用，请换一个'
+      : e.data?.message || '登录服务暂不可用，请稍后再试'
   } finally { busy.value = false }
 }
 </script>
@@ -60,61 +110,95 @@ async function submit(action: 'setup' | 'login' | 'logout') {
 <template>
   <button class="auth-entry" :class="{ profile }" @click="dialog?.showModal()">
     <CircleUserRound v-if="profile" :size="21" aria-hidden="true" />
-    <span>{{ user ? (profile ? user.name || '****' + user.suffix : '我的') : '登录' }}</span>
+    <span>{{ user ? (profile ? user.name : '我的') : '登录' }}</span>
   </button>
   <Teleport to="body">
     <dialog ref="dialog" aria-labelledby="auth-title" @cancel="busy && $event.preventDefault()" @close="closed">
-      <button class="close" :disabled="busy" aria-label="关闭" @click="dialog?.close()">×</button>
-      <h2 id="auth-title">{{ user ? user.name || '登录成功' : '登录掌招福建' }}</h2>
-      <p v-if="user">{{ user.suffix ? '手机尾号 ' + user.suffix : '个人账号' }}</p>
-      <div v-else class="tabs">
-        <button v-for="(label, key) in modes" :key="key" :disabled="busy"
-          :aria-pressed="mode === key" @click="reset(); mode = key">{{ label }}</button>
-      </div>
-      <form v-if="!user?.name" @submit.prevent="submit(user ? 'setup' : 'login')">
-        <p v-if="user">请设置账号和密码，方便换设备或清除浏览器数据后登录。</p>
-        <p v-else-if="phone">首次登录自动注册。请输入手机号后四位，无需接收短信。仅在个人设备上使用，退出后仍会记住此浏览器。换设备或清除浏览器数据前请设置密码。</p>
-        <p v-else-if="mode === 'password'">已关联手机号的账号，登录后可在此浏览器使用尾号登录。公用设备退出时请取消。</p>
-        <label>{{ setting ? '设置账号' : phone ? '手机号' : '账号或手机号' }}
-          <input v-model.trim="account" required :inputmode="phone ? 'tel' : 'text'" :autocomplete="phone ? 'tel' : 'username'"
-            :pattern="phone ? '1[3-9][0-9]{9}' : setting ? '[a-zA-Z][a-zA-Z0-9_]{2,19}' : undefined"
-            :maxlength="phone ? 11 : 20" :disabled="busy"
-            :placeholder="setting ? '字母开头，3–20 位字母、数字或下划线' : phone ? '请输入 11 位手机号' : '请输入账号或手机号'">
-        </label>
-        <label>{{ phone ? '验证码（手机后四位）' : '密码' }}
-          <input v-model="secret" required :type="phone ? 'text' : 'password'" :inputmode="phone ? 'numeric' : 'text'"
-            :autocomplete="phone ? 'off' : setting ? 'new-password' : 'current-password'"
-            :pattern="phone ? '[0-9]{4}' : undefined" :disabled="busy"
-            :minlength="phone ? 4 : 10" :maxlength="phone ? 4 : 128" :placeholder="phone ? '请输入手机后四位' : '至少 10 位'">
-        </label>
-        <button class="primary" :disabled="busy">{{ user ? '保存账号和密码' : setting ? '注册并登录' : '登录' }}</button>
-      </form>
+      <button class="close" :disabled="busy" aria-label="关闭" @click="dialog?.close()"><X :size="20" /></button>
+      <h2 id="auth-title">{{ user ? user.name : setting ? '设置用户名和密码' : '登录掌招福建' }}</h2>
+      <template v-if="user">
+        <p>{{ user.suffix ? '手机尾号 ' + user.suffix : '个人账号' }}</p>
+        <button class="primary" :disabled="busy" @click="submit('logout')">退出登录</button>
+      </template>
+      <template v-else>
+        <p v-if="setting">手机号 {{ sentTo.slice(0, 3) }}****{{ sentTo.slice(-4) }} 已验证。设置后，可用用户名或手机号配合密码登录。</p>
+        <div v-else class="tabs">
+          <button v-for="(label, key) in modes" :key="key" :disabled="busy"
+            :aria-pressed="mode === key" @click="mode !== key && switchMode(key)">{{ label }}</button>
+        </div>
+        <div v-if="mode === 'wechat'" class="wechat">
+          <div class="qr" role="img" aria-label="微信登录示意二维码，无法扫码登录">
+            <MessageCircleMore :size="26" aria-hidden="true" />
+          </div>
+          <strong>微信扫码登录暂未开放</strong>
+          <p>二维码仅作展示，请使用验证码或密码登录。</p>
+        </div>
+        <form v-else :key="setting ? 'setup' : mode" @submit.prevent="submit(setting ? 'setup' : 'login')">
+          <template v-if="mode === 'phone' && !setting">
+            <label>手机号
+              <input v-model.trim="account" required type="tel" autocomplete="tel" pattern="1[3-9][0-9]{9}"
+                maxlength="11" :disabled="busy" placeholder="请输入 11 位手机号" @input="secret = error = ''">
+            </label>
+            <label for="member-code">短信验证码</label>
+            <div class="code-row">
+              <input id="member-code" v-model="secret" required inputmode="numeric" autocomplete="one-time-code"
+                pattern="[0-9]{6}" maxlength="6" :disabled="busy" placeholder="6 位验证码">
+              <button type="button" :disabled="busy || !!remaining" @click="sendCode">
+                {{ remaining ? remaining + ' 秒后重发' : sentTo && account === sentTo ? '重新发送' : '获取验证码' }}
+              </button>
+            </div>
+            <p v-if="sentTo && sentTo === account" role="status">
+              {{ devCode ? '本地测试码 ' + devCode + '（未发送短信）' : '验证码已发送，5 分钟内有效。' }}
+            </p>
+            <p v-else>首次登录需验证手机号，再设置用户名和密码。</p>
+          </template>
+          <template v-else>
+            <label>{{ setting ? '用户名' : '用户名或手机号' }}
+              <input v-model.trim="account" required autocomplete="username" maxlength="20" :disabled="busy"
+                :pattern="setting ? '[a-zA-Z][a-zA-Z0-9_]{2,19}' : undefined"
+                :placeholder="setting ? '请输入用户名' : '请输入用户名或手机号'">
+            </label>
+            <small v-if="setting">字母开头，3–20 位字母、数字或下划线</small>
+            <label>密码
+              <input v-model="secret" required type="password" :autocomplete="setting ? 'new-password' : 'current-password'"
+                minlength="10" maxlength="128" :disabled="busy" :placeholder="setting ? '请设置 10–128 位密码' : '请输入密码'">
+            </label>
+          </template>
+          <button class="primary" :disabled="busy">{{ setting ? '完成设置并登录' : '登录' }}</button>
+          <button v-if="setting" class="back" type="button" :disabled="busy" @click="switchMode('phone')">更换手机号</button>
+        </form>
+      </template>
       <p v-if="error" role="alert">{{ error }}</p>
-      <label v-if="user?.name && user.suffix" class="forget">
-        <input v-model="forget" type="checkbox" :disabled="busy">退出时取消此浏览器的尾号登录
-      </label>
-      <button v-if="user" class="logout" :disabled="busy" @click="submit('logout')">退出登录</button>
     </dialog>
   </Teleport>
 </template>
-
 <style scoped>
 button{cursor:pointer;background:none;border:0;color:#536885;font:inherit}
 button.auth-entry{max-width:40%;overflow:hidden;text-overflow:ellipsis;margin-left:auto;padding:8px;color:#225ffa;white-space:nowrap;font-weight:600}
-dialog{box-sizing:border-box;width:min(390px,92vw);border:none;border-radius:20px;padding:30px;color:#122849;font:15px/1.6 system-ui;box-shadow:0 20px 80px #10234630}
+dialog{box-sizing:border-box;width:min(410px,92vw);border:none;border-radius:20px;padding:clamp(20px,6vw,30px);color:#122849;font:15px/1.6 system-ui;box-shadow:0 20px 80px #10234630}
 dialog::backdrop{background:#10234666}
-h2{margin:0 0 16px;overflow-wrap:anywhere}
-.close{position:absolute;right:16px;top:12px;font-size:26px}
-.tabs{display:flex;border-bottom:1px solid #dde5ef}
-.tabs button{flex:1;padding:9px}
-[aria-pressed=true]{color:#225ffa;border-bottom:2px solid}
-p{font-size:14px;color:#61748e}
-label,input{display:block;margin-top:12px}
-input,.primary{box-sizing:border-box;width:100%;padding:12px;border:1px solid #d6dfed;border-radius:10px;font-size:14px;margin-top:6px}
-.primary{background:#225ffa;color:white;margin-top:22px}
-.forget{font-size:14px;color:#536885}
-.forget input{display:inline;width:auto;margin:0 6px 0 0}
-.logout{display:block;margin:18px auto 0}
+h2{margin:0 28px 16px 0;overflow-wrap:anywhere}
+.close{position:absolute;right:12px;top:14px;padding:8px;display:flex;border-radius:50%}
+.close:hover{background:#f0f5fc}
+.tabs{display:flex;border-bottom:1px solid #dde5ef;margin-bottom:20px}
+.tabs button{flex:1;padding:9px 0;font-size:14px;white-space:nowrap}
+[aria-pressed=true]{color:#225ffa;border-bottom:2px solid;font-weight:600}
+p,small{font-size:13px;color:#61748e}
+small{display:block;margin-top:5px}
+label{display:block;margin-top:16px;font-size:14px;font-weight:500}
+input,.primary,.code-row button{box-sizing:border-box;width:100%;padding:12px;border:1px solid #d6dfed;border-radius:10px;font-size:15px;margin-top:6px}
+input:focus{outline:2px solid #225ffa33;border-color:#225ffa}
+.code-row{display:flex;gap:10px}
+.code-row input{min-width:0;flex:1}
+.code-row button{width:108px;padding:0;font-size:14px;color:#225ffa;background:#eef4ff;border-color:transparent}
+.primary{background:#225ffa;color:white;margin-top:20px;font-weight:600;border:0}
+.primary:hover:enabled{background:#174de2}
+button:disabled{cursor:default;opacity:.6}
+.back{display:block;margin:14px auto 0;font-size:14px}
+.wechat{text-align:center;padding:6px 0}
+.wechat p{margin:6px 0 0}
+.qr{display:grid;place-items:center;width:174px;height:174px;background:white url('/wechat-placeholder.svg') center/150px no-repeat;margin:0 auto 16px;border:1px solid #dde5ef;border-radius:14px}
+.qr svg{color:white;background:#07af5b;border-radius:10px;padding:5px;border:4px solid white}
 [role=alert]{color:#ba3030}
 button.auth-entry.profile{display:flex;align-items:center;gap:7px;min-width:0;margin-left:auto;padding:8px 14px;border-radius:24px;background:#eef4ff;color:#225ffa;font-size:14px}
 button.auth-entry.profile:hover{background:#dfebff}

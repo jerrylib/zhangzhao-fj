@@ -7,6 +7,7 @@ import {
   MapPin,
   Gift,
   UsersRound,
+  ContactRound,
   ShieldCheck,
   ScrollText,
 } from '@lucide/vue'
@@ -17,6 +18,7 @@ export const sections = {
   jobs: { title: '岗位管理', single: '岗位', icon: BriefcaseBusiness, group: '招聘管理' },
   training: { title: '培训报名', single: '培训班', icon: GraduationCap, group: '招聘管理' },
   companies: { title: '公司管理', single: '公司', icon: Building2, group: '招聘管理' },
+  users: { title: '用户管理', single: '用户', icon: ContactRound, group: '招聘管理' },
   categories: { title: '职位分类', single: '分类', icon: Tags, group: '基础资料' },
   areas: { title: '行政区域', single: '区域', icon: MapPin, group: '基础资料' },
   benefits: { title: '福利标签', single: '福利', icon: Gift, group: '基础资料' },
@@ -55,6 +57,7 @@ export const states: Partial<Record<Page, string[]>> = {
 }
 export const readOnly = ['audit', 'staff', 'roles', 'overview']
 export type Row = Record<string, any>
+export const userPhone = (row: Row) => row.phone || (row.phone_suffix ? '仅有尾号 ' + row.phone_suffix : '未绑定')
 export type Options = Record<string, Row[]>
 export interface Me {
   id: string

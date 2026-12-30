@@ -11,6 +11,8 @@ import {
   workTypes,
   units,
   readOnly,
+  stamp,
+  userPhone,
   type Options,
   type Page,
   type Row,
@@ -59,7 +61,10 @@ async function submit() {
     }
     busy.value = true
     error.value = ''
-    await call('pages/' + props.page, data)
+    const payload = props.page === 'users'
+      ? { id: form.id, action: 'edit', name: form.name, login: form.login }
+      : data
+    await call('pages/' + props.page, payload)
     ElMessage.success('已保存')
     emit('saved')
   } catch (e) {
@@ -84,7 +89,7 @@ async function submit() {
     <form id="editor" @submit.prevent="submit">
       <fieldset :disabled="readonly || busy" class="fields">
         <label class="wide"
-          >{{ page === 'staff' ? '管理员姓名' : sections[page].single + '名称' }} *<input
+          >{{ page === 'users' ? '昵称' : page === 'staff' ? '管理员姓名' : sections[page].single + '名称' }} *<input
             v-model.trim="form.name"
             name="name"
             required
@@ -99,9 +104,25 @@ async function submit() {
             "
             placeholder="请输入名称"
         /></label>
+        <template v-if="page === 'users'">
+          <label class="wide">登录用户名{{ initial.login ? ' *' : '' }}
+            <input v-if="initial.login" v-model.trim="form.login" name="login" required
+              minlength="3" maxlength="20" pattern="[a-zA-Z][a-zA-Z0-9_]{2,19}"
+              title="字母开头，限 3 至 20 位字母、数字或下划线" autocomplete="off" />
+            <input v-else disabled value="未设置" />
+          </label>
+          <p v-if="!readonly && initial.login" class="wide help">
+            用户名以字母开头，可包含 3 至 20 位字母、数字或下划线，统一保存为小写。修改后用户需要重新登录。
+          </p>
+          <label>手机号码<input readonly :value="userPhone(initial)" /></label>
+          <label>状态<input disabled :value="initial.enabled ? '已启用' : '已停用'" /></label>
+          <label>注册时间<input disabled :value="stamp(initial.created_at)" /></label>
+          <label>最近登录<input disabled :value="initial.last_login_at ? stamp(initial.last_login_at) : '尚未登录'" /></label>
+          <label class="wide">用户编号<input readonly :value="initial.id" /></label>
+        </template>
         <template v-if="page === 'roles'">
           <div class="wide help">
-            同一账号可分配多个角色，按各页面最高权限生效。账号和角色仅超级管理员可修改。
+            同一账号可分配多个角色，按各页面最高权限生效。管理员账号和角色仅超级管理员可修改。
           </div>
           <div class="wide matrix">
             <div class="matrix-row">

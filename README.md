@@ -41,7 +41,11 @@ pnpm dev
 
 ## 会员登录与技能培训报名
 
-`pnpm dev:db` 会生成本地会员密钥并应用增量迁移。官网支持账号密码注册和登录，也可使用手机号与后四位在个人浏览器登记。尾号不验证号码归属，请先设置密码再换设备。详见[上线说明](./docs/deployment/github-ecs.md#会员和培训上线检查)。
+`pnpm dev:db` 会生成本地会员密钥并应用增量迁移。官网首次登录先验证手机号，再设置用户名和密码。后续可用短信验证码、用户名加密码或手机号加密码登录。微信扫码入口仅展示示意图。
+
+`pnpm dev` 未配置短信时在登录弹窗显示随机测试码，仅限隔离的本地开发库。真实发送采用阿里云号码认证的免申请模式。将[配置样例](./apps/api/aliyun-sms.env.example)复制到 `.secrets/aliyun-sms.env`，已有文件直接编辑。填写 AccessKey ID、AccessKey Secret 和[系统赠送签名](https://dypns.console.aliyun.com/smsCertParamsConfig/sign)。后端使用登录/注册模板 `100001`，需授权 `dypns:SendSmsVerifyCode`。保存后下一次获取验证码即生效，可能产生费用。
+
+本地私有文件已被 Git 和 Docker 构建排除。不要将密钥写入 `apps/api/dev.env`、仓库的 `config/api.env`、前端代码或示例文件。线上请按[阿里云短信配置](./docs/deployment/github-ecs.md#阿里云短信配置)单独设置服务器环境。
 
 超级管理员可在后台「招聘管理 → 培训报名」开班。官网入口为 `/training` 和 `/wap/training`。本地集成测试使用独立的临时 PostGIS 容器，需先在 Docker 中准备好 `postgis/postgis:16-3.5` 镜像。
 
