@@ -20,6 +20,7 @@ export const pages = [
   'overview',
   'jobs',
   'companies',
+  'users',
   'categories',
   'areas',
   'benefits',

@@ -42,10 +42,13 @@ export class TrainingController {
       if (!member) throw new UnauthorizedException('请先登录')
       const input = z.object({
         course: courseId,
+        account: z.string().max(20).optional(),
         name: z.string().trim().min(1).max(40),
         contact: z.string().trim().regex(/^1[3-9]\d{9}$/),
       }).strict().safeParse(body)
       if (!input.success) throw new BadRequestException('请填写姓名和有效手机号')
+      if (input.data.account !== undefined && input.data.account !== member.login)
+        throw new UnauthorizedException('账号已切换，请重新报名')
       const { course, name, contact } = input.data
       const found = await db.query('SELECT id FROM "zz-course" WHERE id=$1 FOR KEY SHARE', [course])
       if (!found.rowCount) throw new NotFoundException('培训班不存在')

@@ -18,6 +18,7 @@ import { AdminStore, pages, Page } from './admin.store'
 import { readPage } from './admin.read'
 import { writePage } from './admin.write'
 import { importRecords } from './admin.import'
+import { MemberPhones } from '../member-phones'
 
 function checkWrite(header: string | undefined) {
   // Require a same-origin request. Cross-origin HTML forms cannot send this header.
@@ -26,7 +27,7 @@ function checkWrite(header: string | undefined) {
 
 @Controller('admin')
 export class AdminController {
-  constructor(private store: AdminStore) {}
+  constructor(private store: AdminStore, private readonly phones: MemberPhones) {}
 
   @Post('login')
   async login(
@@ -72,7 +73,7 @@ export class AdminController {
     return this.store.transaction(async (db) => {
       const me = await this.store.current(db, req)
       if (!pages.includes(page) || !me.permissions[page]) throw new ForbiddenException('没有此页面权限')
-      return readPage(db, me, page, params)
+      return readPage(db, me, page, params, this.phones)
     })
   }
 

@@ -1,8 +1,12 @@
 import type { PoolClient } from 'pg'
 import { z } from 'zod'
 import type { Admin, Page } from './admin.store'
+import { visibleUsers } from './admin.users'
+import type { MemberPhones } from '../member-phones'
 
 const lists = {
+  users: `SELECT u.id,u.nickname AS name,m.login,m.phone_suffix,u.state='active' AS enabled,
+    u.last_login_at,u.created_at,u.updated_at ${visibleUsers}`,
   jobs: `SELECT j.id,j.title AS name,j.state,j.company_id,c.name AS company,j.city_id,ct.name AS city,j.area_id,
     j.category_id,k.name AS category,j.work_type,j.education,j.experience_months,j.salary_unit,
     j.salary_min/100.0 AS salary_min,j.salary_max/100.0 AS salary_max,j.description,j.address,j.expires_at,j.updated_at,
@@ -61,7 +65,7 @@ async function dashboard(db: PoolClient, me: Admin) {
   return { metrics, rows }
 }
 
-export async function readPage(db: PoolClient, me: Admin, page: Page, params: unknown) {
+export async function readPage(db: PoolClient, me: Admin, page: Page, params: unknown, phones: MemberPhones) {
   if (page === 'overview') return dashboard(db, me)
   const { q, state, n } = z
     .object({
@@ -73,11 +77,12 @@ export async function readPage(db: PoolClient, me: Admin, page: Page, params: un
   const column =
     page === 'jobs' || page === 'companies'
       ? 'state'
-      : page === 'staff' || page === 'roles' || page === 'categories'
+      : page === 'users' || page === 'staff' || page === 'roles' || page === 'categories'
         ? 'enabled::text'
         : 'NULL::text'
   const more = {
     jobs: 'company',
+    users: 'login,phone_suffix',
     staff: 'login',
     audit: 'actor',
     categories: 'code',
@@ -94,6 +99,10 @@ export async function readPage(db: PoolClient, me: Admin, page: Page, params: un
   const {
     rows: [result],
   } = await db.query(sql, [q, state, (n - 1) * 12])
+  if (page === 'users') {
+    const numbers = await phones.verifiedNumbers(db, result.rows.map((row: { id: string }) => row.id))
+    for (const row of result.rows) row.phone = numbers.get(row.id) ?? null
+  }
   const choices =
     me.permissions[page] === 'manage' || ['jobs', 'companies', 'areas'].includes(page)
       ? await options(db, page)

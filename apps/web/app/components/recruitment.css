@@ -10,7 +10,7 @@
 .portal p,.portal h1,.portal h2{margin:0}
 .portal svg{flex:none}
 .wrap{width:min(1160px,90%);margin:auto}
-.row,.bar,.brand,nav,.tools,.tabs,.quick button,.blank,.chips button,.cardtop,.tags{display:flex;align-items:center}
+.row,.bar,.brand,nav,.tools,.tabs,.quick :is(button,a),.blank,.chips button,.cardtop,.tags{display:flex;align-items:center}
 .row{gap:7px}
 .mast{position:relative;background:white;z-index:10}
 .bar{height:76px}
@@ -49,14 +49,14 @@ nav .nav-link.current:after,.tabs .selected:after{position:absolute;content:"";b
 .search .submit{height:100%;width:136px;border-radius:13px;font-size:17px;letter-spacing:1px}
 .body{position:relative;margin-top:-28px}
 .quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
-.quick button{--tint:#e4f0ff;--glow:#3286ff40;--text:#1a4e9f;position:relative;isolation:isolate;border-radius:18px;height:98px;padding:0 clamp(15px,1.7vw,27px);gap:18px;background:linear-gradient(112deg,var(--tint),white 129%);box-shadow:0 4px 12px #13377507,inset 0 0 0 1px #ffffffcc;color:var(--text)}
+.quick :is(button,a){--tint:#e4f0ff;--glow:#3286ff40;--text:#1a4e9f;position:relative;isolation:isolate;border-radius:18px;height:98px;padding:0 clamp(15px,1.7vw,27px);gap:18px;background:linear-gradient(112deg,var(--tint),white 129%);box-shadow:0 4px 12px #13377507,inset 0 0 0 1px #ffffffcc;color:var(--text)}
 .quick .part_time{--tint:#d7f6f0;--glow:#08c3af42;--text:#146961}
 .quick .intern{--tint:#ece6ff;--glow:#9162fb40;--text:#573ea2}
-.quick .temporary{--tint:#ffedd8;--glow:#ffa12640;--text:#a35219}
+.quick .training{--tint:#ffedd8;--glow:#ffa12640;--text:#a35219}
 .quick img{width:62px;filter:drop-shadow(0 6px 5px var(--glow))}
 .quick strong{font-size:18px;letter-spacing:.5px}
 .quick svg{margin-left:auto;opacity:.65}
-.quick button:is(:hover,[aria-pressed=true]){transform:translateY(-3px);box-shadow:inset 0 0 0 2px var(--glow),0 8px 20px #254d7b0c}
+.quick :is(button,a):is(:hover,[aria-pressed=true]){transform:translateY(-3px);box-shadow:inset 0 0 0 2px var(--glow),0 8px 20px #254d7b0c}
 .board{margin-top:24px;border-radius:20px;background:white;padding:0 32px 12px;box-shadow:0 5px 24px #284f8606;scroll-margin-top:18px}
 .tools{height:78px;border-bottom:1px solid #eaf0f7;justify-content:space-between}
 .tabs{gap:38px;height:100%}
@@ -97,7 +97,7 @@ nav .nav-link.current:after,.tabs .selected:after{position:absolute;content:"";b
 @container (max-width:1080px){
   .place{margin:0 28px 0 15px}
   .quick{gap:12px}
-  .quick button{gap:10px}
+  .quick :is(button,a){gap:10px}
   .quick img{width:50px}
   .quick strong{font-size:16px}
   .search{width:75vw}
@@ -108,7 +108,7 @@ nav .nav-link.current:after,.tabs .selected:after{position:absolute;content:"";b
 @container (max-width:900px){
   .wrap{width:93%}
   .quick svg{display:none}
-  .quick button{justify-content:center}
+  .quick :is(button,a){justify-content:center}
   .search{width:85vw}
   .search .area,.search .scope{padding:0 16px}
   nav{gap:18px}
@@ -149,8 +149,8 @@ nav .nav-link.current:after,.tabs .selected:after{position:absolute;content:"";b
   .submit span{display:none}
   .body{margin-top:0}
   .quick{gap:8px;background:white;border-radius:16px;padding:14px 5px 16px}
-  .quick button{background:transparent;flex-direction:column;justify-content:center;height:auto;gap:6px;padding:0;box-shadow:none;border-radius:12px;color:var(--ink)}
-  .quick button:is(:hover,[aria-pressed=true]){box-shadow:none;transform:none;color:var(--blue)}
+  .quick :is(button,a){background:transparent;flex-direction:column;justify-content:center;height:auto;gap:6px;padding:0;box-shadow:none;border-radius:12px;color:var(--ink)}
+  .quick :is(button,a):is(:hover,[aria-pressed=true]){box-shadow:none;transform:none;color:var(--blue)}
   .quick img{width:50px}
   .quick strong{font-size:13px;letter-spacing:0;font-weight:500}
   .board{margin-top:15px;padding:0 16px 5px;border-radius:16px}
@@ -180,8 +180,6 @@ nav .nav-link.current:after,.tabs .selected:after{position:absolute;content:"";b
   .search .input{padding:0 6px}
   .input input{font-size:13px}
 }
-.mast nav .training{font-size:16px;white-space:nowrap}
-.mast nav .training:hover{color:var(--blue)}
 @container (min-width:761px) and (max-width:1120px){
   .mast nav{gap:14px;white-space:nowrap}
   .mast .place{margin:0 12px}

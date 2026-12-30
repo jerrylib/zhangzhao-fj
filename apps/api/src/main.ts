@@ -1,4 +1,9 @@
 import 'reflect-metadata'
+// Load local defaults in the watched process on every development restart.
+if (process.env.npm_lifecycle_event === 'dev' && process.env.NODE_ENV !== 'production') {
+  process.loadEnvFile('dev.env')
+}
+
 import { NestFactory } from '@nestjs/core'
 import { AppModule } from './app.module'
 
