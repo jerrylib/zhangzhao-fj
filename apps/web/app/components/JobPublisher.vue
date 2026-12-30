@@ -72,16 +72,20 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', load))
 </template>
 <style scoped>
 .publisher .hint{font-size:14px;margin:15px 0 26px}
-.hint b{color:#e95922}
+.hint b{color:var(--pay)}
 .person,.locked,.address,.call,.codes{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .avatar{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#e7efff;color:var(--blue)}
 .person strong{font-size:17px}
+.person>div,.contacts>*{min-width:0}
 .person small{display:block;color:var(--muted)}
 .publisher button,.publisher a.call{padding:7px 15px;background:var(--blue);border:0;border-radius:8px;color:white;cursor:pointer;font:inherit}
 .publisher a.call{background:#088465;margin-left:auto}
-.contacts{padding:18px;background:#f5f8fd;border-radius:12px;margin-top:18px;display:grid;gap:14px}
+.locked{font-size:14px;color:var(--muted)}
+.locked button{margin-left:auto}
+.contacts{padding:16px;background:var(--canvas);border-radius:12px;margin-top:18px;display:grid;gap:14px}
 .contacts a{color:var(--blue);font-weight:600}
 .address{color:var(--muted);font-size:14px;gap:6px}
 .codes figure{margin:0;text-align:center;font-size:13px;color:var(--muted)}
 .codes img{display:block;width:180px;max-width:100%;height:auto;border-radius:8px}
+@container (max-width:440px){.locked button{width:100%;min-height:44px}}
 </style>

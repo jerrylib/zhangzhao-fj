@@ -70,7 +70,9 @@ async function save() {
   </ElDialog>
 </template>
 <style scoped>
-.publisher-form{display:grid;gap:14px}
+.publisher-form{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.publisher-form input[type=file]{height:auto;padding:9px;background:#f5f8fd}
+.publisher-form .el-button--primary{min-height:42px}
 .publisher-form label{display:grid;gap:6px}
 .publisher-form img{margin-top:8px;vertical-align:middle}
 </style>

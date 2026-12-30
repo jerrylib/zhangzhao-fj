@@ -73,6 +73,7 @@ async function refresh() {
 onMounted(refresh)
 </script>
 <template>
+  <div class="headline"><h1>培训报名</h1></div>
   <section class="panel training">
     <div class="toolbar-training">
       <ElSelect :disabled="busy || loading" v-model="id" aria-label="选择培训班" style="width:280px" placeholder="选择培训班">
@@ -93,13 +94,13 @@ onMounted(refresh)
         <ElButton :loading="exporting" :disabled="busy || loading || !current.people.length"
           @click="exportRoster(current)">导出 Excel</ElButton>
       </div>
-      <ElTable :data="current.people" empty-text="该培训班暂无报名">
-        <ElTableColumn prop="name" label="报名姓名" min-width="120"/>
-        <ElTableColumn label="登录账号" min-width="150">
+      <ElTable class="roster" :data="current.people" empty-text="该培训班暂无报名">
+        <ElTableColumn prop="name" label="报名姓名" min-width="120" class-name="student"/>
+        <ElTableColumn label="登录账号" min-width="150" class-name="login">
           <template #default="{row}">{{ row.account || '手机尾号 ' + row.suffix }}</template>
         </ElTableColumn>
-        <ElTableColumn prop="contact" label="联系手机" min-width="150"/>
-        <ElTableColumn label="报名时间" min-width="180">
+        <ElTableColumn prop="contact" label="联系手机" min-width="150" class-name="contact"/>
+        <ElTableColumn label="报名时间" min-width="180" class-name="created">
           <template #default="{row}">{{ stamp(new Date(row.created).toISOString()) }}</template>
         </ElTableColumn>
       </ElTable>
@@ -124,9 +125,34 @@ onMounted(refresh)
   </section>
 </template>
 <style scoped>
-.training{padding:24px;overflow-wrap:anywhere}
+.training{padding:clamp(14px,2vw,24px);overflow-wrap:anywhere}
+.training h3{font-size:19px;margin:22px 0 10px}
+.training p{color:var(--quiet);line-height:1.85}
+.training h4{font-size:16px;margin:0}
+.training .el-select{max-width:100%}
+.training .el-button{min-height:40px}
+.training :deep(.el-select__wrapper){min-height:40px}
+.training :deep(.el-table){--el-table-header-bg-color:#f5f8fd;--el-table-header-text-color:var(--quiet);--el-table-border-color:var(--line)}
+.roster-heading{margin:24px 0 14px;border-top:1px solid var(--line);padding-top:18px;gap:8px;flex-wrap:wrap}
 .roster-heading{display:flex;align-items:center;justify-content:space-between}
 .summary{white-space:pre-wrap}
 .toolbar-training .el-button{margin:0}
-.toolbar-training{display:flex;gap:12px;flex-wrap:wrap}
+.toolbar-training{display:flex;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:20px;margin-bottom:20px}
+@media(max-width:700px){
+  .roster :deep(.el-table__header-wrapper){position:absolute;clip-path:inset(50%);width:1px;height:1px}
+  .roster :deep(.el-table__body),.roster :deep(.el-table__empty-block){width:100%!important}
+  .roster :deep(.el-table__body),.roster :deep(tbody){display:block}
+  .roster :deep(tr){display:grid;padding:12px 0;border-top:1px solid var(--line)}
+  .roster :deep(td.el-table__cell){display:flex;align-items:baseline;padding:5px 0;border:0}
+  .roster :deep(td .cell){min-width:0;color:var(--ink);padding:0}
+  .roster :deep(td::before){flex:none;width:6em;color:var(--quiet)}
+  .roster :deep(td.student::before){content:"报名姓名"}
+  .roster :deep(td.login::before){content:"登录账号"}
+  .roster :deep(td.contact::before){content:"联系手机"}
+  .roster :deep(td.created::before){content:"报名时间"}
+}
+@media(max-width:540px){
+  .toolbar-training .el-button{flex:1 0 42%;padding-inline:8px}
+  .toolbar-training .el-select{flex:1 0 100%}
+}
 </style>

@@ -57,7 +57,7 @@ async function submit() {
 </script>
 
 <template>
-  <button class="import-button" @click="showImport"><Upload />导入{{ title }}</button>
+  <button class="secondary import-button" @click="showImport"><Upload />导入{{ title }}</button>
   <ElDialog v-model="open" :title="'批量导入' + title" width="min(540px, 94vw)" append-to-body
     destroy-on-close :show-close="!busy" :close-on-click-modal="false" :close-on-press-escape="!busy">
     <div class="instructions">
@@ -107,13 +107,25 @@ async function submit() {
 </template>
 
 <style scoped>
-.import-button { margin-left: auto; margin-right: 16px; color: var(--blue); }
-.instructions { line-height: 1.7; overflow-wrap: anywhere; }
+.import-button { margin-left: auto; color: var(--ink); }
+.instructions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  max-height: max(160px, 80dvh - 150px);
+  overflow-y: auto;
+  padding: 4px;
+}
+.instructions > button { justify-self: start; }
+.instructions input[type=file] { background: #f5f8fd; height: auto; padding: 9px; }
+.instructions label { display: grid; gap: 6px; }
 details { max-height: 160px; overflow: auto; }
-summary { cursor: pointer; }
+summary { cursor: pointer; color: var(--blue); }
 [role=alert] { color: #b42318; }
 @media (max-width: 540px) {
-  .import-button { margin-right: 8px; font-size: 13px; }
+  .import-button { font-size: 13px; }
   .import-button svg { display: none; }
 }
 </style>
