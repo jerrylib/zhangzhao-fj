@@ -234,9 +234,13 @@ onUnmounted(() => {
             <NuxtLink v-for="item in data.items" :key="item.id" class="listing" no-prefetch
               :to="(onWap ? '/wap' : '') + (data.mode === 'companies' ? '/company/' : '/job/') + item.id">
               <span class="cardtop"><strong>{{ item.title || item.company }}</strong><b>{{ item.title ? salary(item) : item.openings+' 个职位' }}</b></span>
-              <span v-if="item.title">{{ [city,item.area,item.education,item.work_type && labels[item.work_type]].filter(Boolean).join(' · ') }}</span>
+              <span v-if="item.title" class="meta row">
+                <span class="row"><MapPin :size="15" aria-hidden="true"/>{{ [city,item.area].filter(Boolean).join(' · ') }}</span>
+                <span v-if="item.education">{{ item.education }}</span>
+                <span v-if="item.work_type">{{ labels[item.work_type] }}</span>
+              </span>
               <span v-else>{{ [item.industry,item.size_band].filter(Boolean).join(' · ') }}</span>
-              <span class="tags"><small v-for="text in (item.benefits || item.titles)?.slice(0,3)" :key="text">{{ text }}</small></span>
+              <span v-if="(item.benefits || item.titles)?.length" class="tags"><small v-for="text in (item.benefits || item.titles)?.slice(0,3)" :key="text">{{ text }}</small></span>
               <span class="cardfoot row"><Building2 :size="16"/>{{ item.title ? item.company : '企业简介' }}<ArrowRight :size="16"/></span>
             </NuxtLink>
           </div>

@@ -33,17 +33,17 @@ const sites = [
 </template>
 
 <style scoped>
-.site-footer{container-type:inline-size;background:white;border-top:1px solid #e4ebf5;font:14px/1.6 system-ui,sans-serif;color:#526987}
+.site-footer{container-type:inline-size;background:white;border-top:1px solid var(--line);font:14px/1.6 var(--font);color:var(--muted)}
 .compact{max-width:480px;margin:auto}
-.inner{width:min(1160px,90%);margin:auto}
+.inner{width:var(--wrap);margin:auto}
 .line,nav,a{display:flex;align-items:center}
 .line{justify-content:space-between;gap:16px;flex-wrap:wrap;padding:26px 0}
 nav{gap:20px;flex-wrap:wrap}
-nav span,.legal{color:#657993;font-size:13px}
+nav span,.legal{color:var(--muted);font-size:13px}
 a{gap:4px;color:inherit;text-decoration:none}
-.brand{gap:8px;font-size:18px;font-weight:700;color:#122849}
+.brand{gap:8px;font-size:18px;font-weight:700;color:var(--ink)}
 .brand span{font-size:14px;font-weight:400;color:#526987}
-a:hover{color:#225ffa}
+a:hover{color:var(--blue)}
 .legal{border-top:1px solid #edf1f8;padding:16px 0 22px}
 @container (max-width:680px){.line:not(.legal){flex-direction:column;align-items:flex-start;padding:20px 0}nav{gap:10px 16px}}
 </style>

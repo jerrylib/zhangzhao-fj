@@ -61,10 +61,13 @@ onMounted(load)
         <p>管理员保存的更改将在这里显示</p>
       </div>
       <div v-for="r in data?.rows" :key="r.id" class="event">
-        <span
-          >{{ r.actor }} · {{ r.action }}{{ sections[r.target_type as Page]?.single
-          }}<strong>{{ r.name }}</strong></span
-        ><time>{{ stamp(r.updated_at) }}</time>
+        <span class="event-icon" aria-hidden="true">
+          <component :is="sections[r.target_type as Page]?.icon || Clock3" />
+        </span>
+        <span>{{ r.actor }} · {{ r.action }}{{ sections[r.target_type as Page]?.single }}
+          <strong>{{ r.name }}</strong>
+        </span>
+        <time>{{ stamp(r.updated_at) }}</time>
       </div>
     </section>
   </div>

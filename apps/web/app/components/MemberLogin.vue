@@ -174,24 +174,27 @@ async function submit(action: 'setup' | 'login' | 'logout') {
 </template>
 <style scoped>
 button{cursor:pointer;background:none;border:0;color:#536885;font:inherit}
-button.auth-entry{max-width:40%;overflow:hidden;text-overflow:ellipsis;margin-left:auto;padding:8px;color:#225ffa;white-space:nowrap;font-weight:600}
-dialog{box-sizing:border-box;width:min(410px,92vw);border:none;border-radius:20px;padding:clamp(20px,6vw,30px);color:#122849;font:15px/1.6 system-ui;box-shadow:0 20px 80px #10234630}
+button.auth-entry{display:flex;align-items:center;justify-content:center;min-width:0;max-width:40%;margin-left:auto;padding:0 18px;min-height:40px;gap:7px;color:white;white-space:nowrap;font-weight:600;font-size:14px;border-radius:24px;background:var(--blue)}
+button.auth-entry:hover{background:#174de2}
+.auth-entry span{overflow:hidden;text-overflow:ellipsis;max-width:15ch}
+.auth-entry svg{flex:none;width:18px;height:18px}
+dialog{box-sizing:border-box;width:min(410px,92vw);border:none;border-radius:20px;padding:clamp(20px,6vw,30px);color:var(--ink);font:15px/1.6 var(--font);box-shadow:0 20px 80px #10234630}
 dialog::backdrop{background:#10234666}
 h2{margin:0 28px 16px 0;overflow-wrap:anywhere}
 .close{position:absolute;right:12px;top:14px;padding:8px;display:flex;border-radius:50%}
 .close:hover{background:#f0f5fc}
 .tabs{display:flex;border-bottom:1px solid #dde5ef;margin-bottom:20px}
 .tabs button{flex:1;padding:9px 0;font-size:14px;white-space:nowrap}
-[aria-pressed=true]{color:#225ffa;border-bottom:2px solid;font-weight:600}
-p,small{font-size:13px;color:#61748e}
+[aria-pressed=true]{color:var(--blue);border-bottom:2px solid;font-weight:600}
+p,small{font-size:13px;color:var(--muted)}
 small{display:block;margin-top:5px}
 label{display:block;margin-top:16px;font-size:14px;font-weight:500}
-input,.primary,.code-row button{box-sizing:border-box;width:100%;padding:12px;border:1px solid #d6dfed;border-radius:10px;font-size:15px;margin-top:6px}
+input,.primary,.code-row button{box-sizing:border-box;width:100%;padding:12px;border:1px solid #d6dfed;border-radius:10px;font:16px var(--font);margin-top:6px}
 input:focus{outline:2px solid #225ffa33;border-color:#225ffa}
 .code-row{display:flex;gap:10px}
 .code-row input{min-width:0;flex:1}
-.code-row button{width:108px;padding:0;font-size:14px;color:#225ffa;background:#eef4ff;border-color:transparent}
-.primary{background:#225ffa;color:white;margin-top:20px;font-weight:600;border:0}
+.code-row button{width:108px;padding:0;font-size:14px;color:var(--blue);background:#eef4ff;border-color:transparent}
+.primary{background:var(--blue);color:white;margin-top:20px;font-weight:600;border:0}
 .primary:hover:enabled{background:#174de2}
 button:disabled{cursor:default;opacity:.6}
 .back{display:block;margin:14px auto 0;font-size:14px}
@@ -200,13 +203,10 @@ button:disabled{cursor:default;opacity:.6}
 .qr{display:grid;place-items:center;width:174px;height:174px;background:white url('/wechat-placeholder.svg') center/150px no-repeat;margin:0 auto 16px;border:1px solid #dde5ef;border-radius:14px}
 .qr svg{color:white;background:#07af5b;border-radius:10px;padding:5px;border:4px solid white}
 [role=alert]{color:#ba3030}
-button.auth-entry.profile{display:flex;align-items:center;gap:7px;min-width:0;margin-left:auto;padding:8px 14px;border-radius:24px;background:#eef4ff;color:#225ffa;font-size:14px}
-button.auth-entry.profile:hover{background:#dfebff}
-.profile svg{flex:none}
-.profile span{overflow:hidden;text-overflow:ellipsis;max-width:15ch}
 @container (max-width:760px){
-  button.auth-entry.profile{padding:6px 8px;gap:4px}
-  .profile span{max-width:9ch}
+  button.auth-entry{padding:0 14px;min-height:36px;font-size:13px}
+  .auth-entry span{max-width:9ch}
 }
-@container (max-width:400px){.profile svg{display:none}}
+@container (max-width:540px){.auth-entry svg{display:none}}
+@media(max-width:360px){dialog{padding:16px}.tabs button{font-size:13px}}
 </style>
