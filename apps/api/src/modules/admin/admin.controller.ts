@@ -17,6 +17,7 @@ import { z } from 'zod'
 import { AdminStore, pages, Page } from './admin.store'
 import { readPage } from './admin.read'
 import { writePage } from './admin.write'
+import { importRecords } from './admin.import'
 
 function checkWrite(header: string | undefined) {
   // Require a same-origin request. Cross-origin HTML forms cannot send this header.
@@ -72,6 +73,22 @@ export class AdminController {
       const me = await this.store.current(db, req)
       if (!pages.includes(page) || !me.permissions[page]) throw new ForbiddenException('没有此页面权限')
       return readPage(db, me, page, params)
+    })
+  }
+
+  @Post('pages/:page/import')
+  importBatch(
+    @Req() req: Request,
+    @Param('page') page: Page,
+    @Body() body: unknown,
+    @Headers('x-zz-admin') header: string,
+  ) {
+    checkWrite(header)
+    return this.store.transaction(async (db) => {
+      const me = await this.store.current(db, req)
+      if ((page !== 'companies' && page !== 'jobs') || me.permissions[page] !== 'manage')
+        throw new ForbiddenException('没有此页面的管理权限')
+      return importRecords(db, me, page, body)
     })
   }
 
