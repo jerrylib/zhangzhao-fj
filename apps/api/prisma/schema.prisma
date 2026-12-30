@@ -795,11 +795,13 @@ model AdminSession {
   @@map("zz-admin-session")
 }
 
-/// 手机尾号不能证明号码归属，不能写入已验证身份。
+/// smsKey 为短信登录标识。旧 phoneKey 未验证，仅兼容旧密码登录。
 model Member {
   userId        String          @id @map("user_id") @db.Uuid
   login         String?         @unique @db.VarChar(20)
   phoneKey      String?         @unique @map("phone_key") @db.Char(64)
+  smsKey        String?         @unique @map("sms_key") @db.Char(64)
+  phoneCiphertext Bytes?        @map("phone_ciphertext")
   deviceDigest  String?         @map("device_digest") @db.Char(64)
   deviceExpires DateTime?       @map("device_expires") @db.Timestamptz(6)
   phoneSuffix   String?         @map("phone_suffix") @db.VarChar(4)
@@ -808,6 +810,20 @@ model Member {
   enrollments   Enrollment[]
 
   @@map("zz-member")
+}
+
+model MemberCode {
+  phoneKey    String   @id @map("phone_key") @db.Char(64)
+  phoneCiphertext Bytes? @map("phone_ciphertext")
+  phoneSuffix String   @map("phone_suffix") @db.VarChar(4)
+  codeDigest  String?  @map("code_digest") @db.Char(64)
+  setupDigest String?  @unique @map("setup_digest") @db.Char(64)
+  attempts    Int      @default(0)
+  sentAt      DateTime @default(now()) @map("sent_at") @db.Timestamptz(6)
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz(6)
+
+  @@index([expiresAt])
+  @@map("zz-member-code")
 }
 
 model MemberSession {

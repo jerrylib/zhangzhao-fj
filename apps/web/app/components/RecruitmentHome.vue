@@ -18,6 +18,7 @@ const tabs = { recommended: '推荐职位', latest: '最新发布', companies: '
 const initial = { city: 'fuzhou', mode: 'jobs', sort: 'recommended', q: '', area: '', category: '', type: '', page: 1 }
 const route = useRoute()
 const navItems = { home: '首页', jobs: '找工作', companies: '找企业', part_time: '兼职', intern: '实习' }
+const quickWorkTypes = ['full_time', 'part_time', 'intern'] as const
 type NavKey = keyof typeof navItems
 const filters = computed(() => {
   const value = (key: string) => {
@@ -151,7 +152,6 @@ onUnmounted(() => {
           <NuxtLink v-for="(label, key) in navItems" :key="key" class="nav-link" :to="navTarget(key)"
             :class="{ current: currentNav === key }" :aria-current="currentNav === key ? 'page' : undefined"
             @click="onNavClick(key, $event)">{{ label }}</NuxtLink>
-          <NuxtLink class="training" :to="onWap ? '/wap/training' : '/training'">培训报名</NuxtLink>
           <a class="mobile-only" href="/company">企业招聘中心</a>
         </nav>
         <MemberLogin profile />
@@ -185,10 +185,13 @@ onUnmounted(() => {
         </div>
       </section>
       <div class="wrap body">
-        <section v-if="data" aria-label="按用工类型筛选" class="quick">
-          <button v-for="type in data.workTypes" :key="type" :class="type" :aria-pressed="filters.type===type" @click="chooseType(type)">
+        <section aria-label="快捷入口" class="quick">
+          <button v-for="type in quickWorkTypes" :key="type" :class="type" :aria-pressed="filters.type===type" @click="chooseType(type)">
             <img :src="'/'+type+'.svg'" alt=""><strong>{{ labels[type] }}</strong><ChevronRight :size="18"/>
           </button>
+          <NuxtLink class="training" :to="onWap ? '/wap/training' : '/training'">
+            <img src="/temporary.svg" alt=""><strong>培训报名</strong><ChevronRight :size="18"/>
+          </NuxtLink>
         </section>
         <section ref="section" class="board" aria-label="招聘信息" :aria-busy="status==='pending'">
           <div class="tools">

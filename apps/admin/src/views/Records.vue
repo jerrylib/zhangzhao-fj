@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Search, Plus, ChevronLeft, ChevronRight, RotateCw, PencilLine, Eye, LockKeyhole } from '@lucide/vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Search, Plus, ChevronLeft, ChevronRight, RotateCw, PencilLine, Phone, Eye, LockKeyhole } from '@lucide/vue'
 import {
   call,
   canWrite,
@@ -10,6 +11,7 @@ import {
   statusNames,
   units,
   stamp,
+  userPhone,
   message,
   type Page,
   type Row,
@@ -24,7 +26,10 @@ const route = useRoute(),
 const page = route.params.page as Page
 const section = sections[page]
 const write = computed(() => canWrite(page))
+const canCreate = computed(() => write.value && page !== 'users')
+const changing = ref(false)
 const columns: Record<string, Record<string, string>> = {
+  users: { name: '昵称', login: '用户名', phone: '手机号码', enabled: '状态', last_login_at: '最近登录' },
   companies: { name: '公司名称', industry: '行业', city: '城市', jobs: '岗位数', state: '认证状态' },
   jobs: { name: '岗位名称', company: '所属公司', category: '分类', salary: '薪资', state: '发布状态' },
   staff: { name: '管理员', login: '登录账号', roles: '角色', last_login_at: '最近登录', enabled: '状态' },
@@ -52,7 +57,7 @@ const busy = ref(false),
 const editing = ref<Row>(),
   viewOnly = ref(false)
 let sequence = 0
-const booleanState = ['staff', 'roles', 'categories'].includes(page)
+const booleanState = ['users', 'staff', 'roles', 'categories'].includes(page)
 const filtered = computed(() => !!(state.value || query.value))
 function show(row: Row = {}, readonly = false) {
   viewOnly.value = readonly
@@ -66,6 +71,11 @@ async function load(n = 1) {
     const params = new URLSearchParams({ q: query.value, state: state.value, n: String(n) })
     const result = await call('pages/' + page + '?' + params)
     if (seq !== sequence) return
+    const lastPage = Math.max(1, Math.ceil(result.total / 12))
+    if (n > lastPage) {
+      await load(lastPage)
+      return
+    }
     rows.value = result.rows
     total.value = result.total
     options.value = result.options
@@ -89,6 +99,7 @@ function clear() {
   search()
 }
 function display(row: Row, k: string) {
+  if (k === 'phone') return userPhone(row)
   if (k === 'roles') return row.root ? '超级管理员' : row.roles.join('、')
   if (k === 'permissions') return Object.keys(row.pages).length + ' 个页面'
   if (k === 'last_login_at') return row[k] ? stamp(row[k]) : '尚未登录'
@@ -102,12 +113,37 @@ function display(row: Row, k: string) {
 }
 function saved() {
   editing.value = undefined
+  if (page === 'users') return load(pageNum.value)
   clear()
+}
+async function changeUser(row: Row, action: 'status' | 'delete') {
+  if (changing.value || busy.value) return
+  const remove = action === 'delete'
+  const label = remove ? '删除' : row.enabled ? '停用' : '启用'
+  const note = remove
+    ? '账号将永久关闭，用户名和绑定手机号不能重新注册。已有培训报名将保留。'
+    : row.enabled ? '用户将立即退出所有设备，停用期间无法登录。' : '用户可重新登录官网。'
+  try {
+    await ElMessageBox.confirm(`确定${label}用户「${row.login || row.name}」？${note}`, label + '用户', {
+      type: 'warning', confirmButtonText: label, cancelButtonText: '取消',
+      confirmButtonClass: remove ? 'el-button--danger' : '',
+    })
+  } catch { return }
+  changing.value = true
+  try {
+    await call('pages/users', { id: row.id, action, ...(remove ? {} : { enabled: !row.enabled }) })
+    ElMessage.success('用户已' + label)
+    await load(pageNum.value)
+  } catch (e) {
+    message(e)
+  } finally {
+    changing.value = false
+  }
 }
 onMounted(async () => {
   await load()
   if (route.query.new) {
-    if (write.value && !failure.value) show()
+    if (canCreate.value && !failure.value) show()
     await router.replace({ path: route.path })
   }
 })
@@ -116,10 +152,10 @@ onMounted(async () => {
   <div class="headline">
     <h1>{{ section.title }}</h1>
     <RecordImport v-if="write && (page === 'jobs' || page === 'companies')" :page="page" :options="options" @saved="saved" />
-    <button v-if="write" class="primary" :disabled="busy || failure" @click="show()">
+    <button v-if="canCreate" class="primary" :disabled="busy || failure" @click="show()">
       <Plus />新增{{ section.single }}
     </button>
-    <span v-else class="pill"><Eye />只读</span>
+    <span v-if="!write" class="pill"><Eye />只读</span>
   </div>
   <section class="panel records">
     <form class="toolbar" @submit.prevent="search">
@@ -131,6 +167,8 @@ onMounted(async () => {
           :placeholder="
             page === 'jobs'
               ? '搜索岗位或公司'
+              : page === 'users'
+                ? '搜索昵称、用户名或手机尾号'
               : page === 'staff'
                 ? '搜索姓名或账号'
                 : page === 'audit'
@@ -158,7 +196,7 @@ onMounted(async () => {
         <thead>
           <tr>
             <th v-for="(label, k) in columns[page]" :key="k">{{ label }}</th>
-            <th>{{ page === 'audit' ? '操作时间' : '更新时间' }}</th>
+            <th>{{ page === 'users' ? '注册时间' : page === 'audit' ? '操作时间' : '更新时间' }}</th>
             <th v-if="page !== 'audit'">操作</th>
           </tr>
         </thead>
@@ -172,13 +210,26 @@ onMounted(async () => {
               <span v-else-if="k === 'name'" class="strong">{{ r.name }}</span>
               <template v-else>{{ display(r, String(k)) }}</template>
             </td>
-            <td class="time">{{ stamp(r.updated_at) }}</td>
-            <td v-if="page !== 'audit'">
+            <td class="time">{{ stamp(page === 'users' ? r.created_at : r.updated_at) }}</td>
+            <td v-if="page !== 'audit'" :class="{ 'user-actions': page === 'users' }">
               <span v-if="r.root" class="quiet"><LockKeyhole />受保护</span>
-              <button v-else class="link" @click="show(r, !write)">
+              <button v-else class="link" :disabled="changing || busy" @click="show(r, !write)">
                 <PencilLine v-if="write" /><Eye v-else />{{ write ? '编辑' : '查看' }}
               </button>
-              <button v-if="page === 'jobs' && write" class="link" @click="contactJob = r">联系方式</button>
+              <template v-if="page === 'users' && write">
+                <button
+                  class="link user-action"
+                  :class="r.enabled ? 'disable-user' : 'enable-user'"
+                  :disabled="changing || busy"
+                  @click="changeUser(r, 'status')"
+                >
+                  {{ r.enabled ? '停用' : '启用' }}
+                </button>
+                <button class="link user-action danger" :disabled="changing || busy" @click="changeUser(r, 'delete')">删除</button>
+              </template>
+              <button v-if="page === 'jobs' && write" class="link job-contact" @click="contactJob = r">
+                <Phone />联系方式
+              </button>
             </td>
           </tr>
         </tbody>
@@ -189,7 +240,7 @@ onMounted(async () => {
       <img v-if="!busy" src="../empty-search.svg" alt="" />
       <strong>{{ busy ? '正在加载…' : filtered ? '没有匹配的记录' : '暂无' + section.single }}</strong>
       <button v-if="filtered" class="link" @click="clear">清空条件</button>
-      <button v-else-if="write && !busy" class="link" @click="show()">
+      <button v-else-if="canCreate && !busy" class="link" @click="show()">
         <Plus />新增{{ section.single }}
       </button>
     </div>
@@ -215,3 +266,16 @@ onMounted(async () => {
     @saved="saved"
   />
 </template>
+
+<style scoped>
+.user-actions .link { vertical-align: middle; }
+.user-action { margin-left: 16px; }
+.enable-user { color: #087a53; }
+.disable-user { color: #b45309; }
+.danger { color: #c43e31; }
+.job-contact {
+  margin-left: 14px;
+  padding-left: 14px;
+  border-left: 1px solid #dce5f2;
+}
+</style>

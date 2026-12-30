@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common'
 import type { PoolClient } from 'pg'
 import { z } from 'zod'
+import { changeUser } from './admin.users'
 import {
   Admin,
   audit,
@@ -172,6 +173,8 @@ export async function writePage(db: PoolClient, me: Admin, page: Page, body: unk
   const { id } = z.object({ id: uuid.optional() }).parse(body)
   let key: string
   switch (page) {
+    case 'users':
+      return changeUser(db, me, body)
     case 'staff':
       if (!me.root) throw new ForbiddenException()
       key = await saveStaff(db, id, body)
