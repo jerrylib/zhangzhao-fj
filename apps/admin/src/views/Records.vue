@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Search, Plus, ChevronLeft, ChevronRight, RotateCw, PencilLine, Eye, LockKeyhole } from '@lucide/vue'
+import { Search, Plus, ChevronLeft, ChevronRight, RotateCw, PencilLine, Phone, Eye, LockKeyhole } from '@lucide/vue'
 import {
   call,
   canWrite,
@@ -178,7 +178,9 @@ onMounted(async () => {
               <button v-else class="link" @click="show(r, !write)">
                 <PencilLine v-if="write" /><Eye v-else />{{ write ? '编辑' : '查看' }}
               </button>
-              <button v-if="page === 'jobs' && write" class="link" @click="contactJob = r">联系方式</button>
+              <button v-if="page === 'jobs' && write" class="link job-contact" @click="contactJob = r">
+                <Phone />联系方式
+              </button>
             </td>
           </tr>
         </tbody>
@@ -215,3 +217,11 @@ onMounted(async () => {
     @saved="saved"
   />
 </template>
+
+<style scoped>
+.job-contact {
+  margin-left: 14px;
+  padding-left: 14px;
+  border-left: 1px solid #dce5f2;
+}
+</style>
